@@ -2,703 +2,721 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#10151e">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Car Merge Tycoon</title>
+<!-- SDK Yandex Games (на GitHub Pages просто не загрузится, обработано в JS) -->
 <script src="/sdk.js"></script>
 <style>
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-user-select: none;
-  user-select: none;
-}
-html, body {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-  background: #10151e;
-  color: white;
-  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-}
-body {
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(ellipse at top, #26364c, transparent 65%), #10151e;
-}
-#game {
-  width: min(100%, 460px);
-  height: 100%;
-  height: 100dvh;
-  margin: auto;
-  padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(8px, 2vh, 18px);
-}
-header { text-align: center; }
-h1 {
-  font-size: clamp(24px, 7vw, 34px);
-  letter-spacing: -1.2px;
-  margin: 0;
-  font-weight: 900;
-}
-.subtitle {
-  color: #a9b7ca;
-  font-size: 12px;
-  margin-top: 5px;
-}
-.stats, .actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.stat {
-  background: #202b3b;
-  border: 1px solid #35445a;
-  border-radius: 15px;
-  padding: 10px;
-  text-align: center;
-}
-.stat small {
-  display: block;
-  color: #a9b7ca;
-  font-size: 11px;
-  margin-bottom: 4px;
-}
-.stat strong { font-size: clamp(19px, 5vw, 25px); }
-#coins { color: #ffd15c; }
-#board {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-  padding: 9px;
-  width: 100%;
-  aspect-ratio: 1;
-  flex-shrink: 0;
-  background: #141d29;
-  border: 2px solid #3a4a60;
-  border-radius: 21px;
-  box-shadow: 0 8px 24px #0004;
-  touch-action: none;
-}
-.cell {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border-radius: 13px;
-  background: #243144;
-  border: 2px solid transparent;
-  touch-action: none;
-}
-.cell.empty {
-  background: #202b3a;
-  box-shadow: inset 0 2px 5px #0002;
-}
-.cell.selected {
-  border-color: white;
-  box-shadow: 0 0 13px #ffffff55;
-  transform: scale(.96);
-}
-.car {
-  font-size: clamp(25px, 8vw, 39px);
-  line-height: 1;
-  pointer-events: none;
-}
-.level {
-  font-size: clamp(10px, 2.8vw, 13px);
-  font-weight: 800;
-  pointer-events: none;
-}
-.cell.merged { animation: pop .24s ease-out; }
-@keyframes pop {
-  0% { transform: scale(.78); }
-  65% { transform: scale(1.08); }
-  100% { transform: scale(1); }
-}
-#info {
-  min-height: 38px;
-  text-align: center;
-  font-size: 14px;
-  color: #c2cddd;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-button {
-  border: none;
-  color: white;
-  font: inherit;
-  font-weight: 800;
-  border-radius: 15px;
-  padding: 13px 8px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-button:active { transform: scale(.97); }
-button:disabled { opacity: .42; cursor: default; }
-#buy {
-  background: linear-gradient(#28c879, #119553);
-  box-shadow: 0 4px 0 #086638;
-}
-#sell {
-  background: linear-gradient(#f1a936, #ce7815);
-  box-shadow: 0 4px 0 #995410;
-}
-#bonus {
-  width: 100%;
-  background: linear-gradient(110deg, #7954ef, #a43fe0);
-  box-shadow: 0 4px 0 #50319b;
-}
-#hint {
-  font-size: 11px;
-  color: #9daec3;
-  text-align: center;
-  line-height: 1.35;
-}
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: #070c16c9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-[hidden] { display: none !important; }
-.modal {
-  width: min(100%, 350px);
-  padding: 24px;
-  text-align: center;
-  background: #202c3d;
-  border: 1px solid #40516b;
-  border-radius: 24px;
-}
-.modal h2 { margin: 0 0 12px; }
-.modal p { color: #c4cfdf; line-height: 1.5; }
-#restart { width: 100%; background: #2684f5; }
-@media (max-height: 650px) {
-  #game { gap: 6px; width: min(100%, 350px); }
-  .stat { padding: 6px; }
-  button { padding: 10px 6px; }
-  #hint { display: none; }
-  #info { min-height: 24px; }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  #game {
-    width: min(100%, 720px);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto auto auto auto auto;
-    align-content: center;
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --cell: #334155;
+    --cell-empty: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --gold: #fbbf24;
+    --green: #22c55e;
+    --green-dark: #16a34a;
+    --red: #ef4444;
+    --blue: #3b82f6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+    color: var(--text);
+    touch-action: none;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    height: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  }
+  /* HEADER */
+  header { width: 100%; text-align: center; }
+  h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #fbbf24, #f97316);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 2px;
+  }
+  .subtitle { font-size: 12px; color: var(--muted); }
+  /* STATS */
+  .stats {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .stat {
+    flex: 1;
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 14px;
+    padding: 8px 10px;
+    text-align: center;
+    backdrop-filter: blur(8px);
+  }
+  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-value { font-size: 18px; font-weight: 800; color: var(--gold); margin-top: 2px; }
+  /* BOARD */
+  #board-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-width: 420px;
+    margin: 12px 0;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 18px;
+    padding: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
   }
   #board {
-    grid-column: 1;
-    grid-row: 1 / 6;
-    width: min(100%, 70dvh);
-    justify-self: center;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 8px;
   }
-  header, .stats, #info, .actions, #bonus { grid-column: 2; }
-  header { grid-row: 1; }
-  .stats { grid-row: 2; }
-  #info { grid-row: 3; }
-  .actions { grid-row: 4; }
-  #bonus { grid-row: 5; }
-  #hint { display: none; }
-}
+  .cell {
+    background: var(--cell-empty);
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+  }
+  .tile {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    will-change: transform;
+    z-index: 2;
+  }
+  .tile .emoji { font-size: clamp(20px, 6vw, 32px); line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4)); }
+  .tile .lvl { font-size: clamp(8px, 2vw, 10px); font-weight: 800; margin-top: 2px; opacity: 0.9; }
+  .tile.selected {
+    box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(251, 191, 36, 0.6);
+    z-index: 5;
+  }
+  .tile.merged { animation: pop 0.25s ease; }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+  /* CONTROL */
+  #controls {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 10px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-buy { background: linear-gradient(180deg, var(--green), var(--green-dark)); box-shadow: 0 4px 0 #14532d; }
+  .btn-sell { background: linear-gradient(180deg, #f59e0b, #b45309); box-shadow: 0 4px 0 #78350f; }
+  .btn-ad { background: linear-gradient(180deg, #8b5cf6, #6d28d9); box-shadow: 0 4px 0 #4c1d95; font-size: 13px; flex: 0.7; }
+  .hint { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; line-height: 1.4; }
+  /* OVERLAY */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.85);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 20px;
+    padding: 24px;
+    width: 85%;
+    max-width: 340px;
+    text-align: center;
+    transform: translateY(20px);
+    transition: transform 0.2s ease;
+  }
+  .overlay.show .modal { transform: translateY(0); }
+  .modal h2 { font-size: 22px; margin-bottom: 8px; color: var(--red); }
+  .modal p { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
+  .modal .btn { width: 100%; }
+  /* FLOATING TEXT */
+  .float-text {
+    position: absolute;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--gold);
+    pointer-events: none;
+    z-index: 20;
+    animation: floatUp 0.8s ease forwards;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-40px); opacity: 0; }
+  }
 </style>
 </head>
 <body>
-<main id="game">
+<div id="app">
   <header>
     <h1>🚘 Car Merge Tycoon</h1>
     <div class="subtitle">Объединяй машины и развивай гараж</div>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Монеты</div>
+        <div class="stat-value" id="coins">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Рекорд уровня</div>
+        <div class="stat-value" id="best">1</div>
+      </div>
+    </div>
   </header>
-  <section class="stats">
-    <div class="stat">
-      <small>Монеты</small>
-      <strong id="coins">0</strong>
-    </div>
-    <div class="stat">
-      <small>Рекорд уровня</small>
-      <strong id="record">1</strong>
-    </div>
-  </section>
-  <section id="board" aria-label="Игровое поле"></section>
-  <div id="info" aria-live="polite"></div>
-  <div class="actions">
-    <button id="buy">Купить</button>
-    <button id="sell" disabled>Продать</button>
+
+  <div id="board-wrap">
+    <div id="board"></div>
   </div>
-  <button id="bonus" hidden>🎁 +500 монет за рекламу</button>
-  <div id="hint">
-    Тап — выбрать машину. Свайп — объединить с такой же машиной по горизонтали или вертикали.
-  </div>
-</main>
-<div id="gameover" class="overlay" hidden>
-  <div class="modal">
-    <h2>🏁 Игра окончена</h2>
-    <p id="finalText"></p>
-    <button id="restart">Новая игра</button>
+
+  <div style="width:100%">
+    <div id="controls">
+      <button class="btn btn-buy" id="buyBtn">Купить • 50</button>
+      <button class="btn btn-sell" id="sellBtn" disabled>Продать</button>
+    </div>
+    <button class="btn btn-ad" id="adBtn" style="width:100%; margin-top:8px;">🎁 Бонус +300 монет</button>
+    <div class="hint">Свайп — сдвиг и слияние одинаковых машин. Тап — выбор машины для продажи.</div>
   </div>
 </div>
+
+<!-- GAME OVER -->
+<div class="overlay" id="gameOverOverlay">
+  <div class="modal">
+    <h2>Гараж переполнен!</h2>
+    <p id="gameOverText">Нет доступных ходов для слияния.</p>
+    <button class="btn btn-buy" id="restartBtn" style="margin-bottom:10px;">Начать заново</button>
+    <button class="btn btn-ad" id="reviveBtn" style="width:100%;">🎁 Убрать 1 машину (реклама)</button>
+  </div>
+</div>
+
 <script>
-"use strict";
+(() => {
+  'use strict';
 
-/* Настройки игры */
-const SIZE = 4;
-const COUNT = SIZE * SIZE;
-const BUY_PRICE = 50;
-const BONUS = 500;
-const SWIPE_MIN = 24;
-const STORAGE_KEY = "car_merge_tycoon_v1";
+  // ==================== КОНФИГУРАЦИЯ ====================
+  const SIZE = 4;
+  const BUY_COST = 50;
+  const START_COINS = 150;
+  const REWARD_AD_COINS = 300;
+  const SAVE_KEY = 'car_merge_tycoon_v1';
 
-const CARS = [
-  {name:"Хэтчбек", emoji:"🚗", price:25, color:"#345777"},
-  {name:"Седан", emoji:"🚙", price:60, color:"#246b73"},
-  {name:"Внедорожник", emoji:"🚘", price:140, color:"#31724c"},
-  {name:"Спорткар", emoji:"🏎️", price:320, color:"#a64439"},
-  {name:"Суперкар", emoji:"🚖", price:750, color:"#a47120"},
-  {name:"Гиперкар", emoji:"🏁", price:1700, color:"#7546a5"},
-  {name:"Легенда", emoji:"👑", price:4000, color:"#ad397a"}
-];
+  // Уровни машин: emoji, название, цена продажи, цвет фона
+  const CARS = [
+    { emoji: '🚗', name: 'Хэтчбек',     price: 20,   bg: '#3b82f6' },
+    { emoji: '🚙', name: 'Седан',       price: 45,   bg: '#0ea5e9' },
+    { emoji: '🚐', name: 'Внедорожник', price: 100,  bg: '#10b981' },
+    { emoji: '🏎️', name: 'Спорткар',    price: 220,  bg: '#f59e0b' },
+    { emoji: '🚓', name: 'Суперкар',    price: 500,  bg: '#ef4444' },
+    { emoji: '🛻', name: 'Гиперкар',    price: 1200, bg: '#8b5cf6' },
+    { emoji: '🚀', name: 'Легенда',     price: 3000, bg: '#ec4899' },
+  ];
 
-const $ = id => document.getElementById(id);
-const boardEl = $("board");
-const buyBtn = $("buy");
-const sellBtn = $("sell");
-const bonusBtn = $("bonus");
-const overEl = $("gameover");
+  // ==================== СОСТОЯНИЕ ====================
+  let grid = []; // массив SIZE*SIZE: null или {level, id}
+  let coins = START_COINS;
+  let bestLevel = 1;
+  let selectedIndex = -1;
+  let tileIdCounter = 1;
+  let isAnimating = false;
+  let ysdk = null;
+  let player = null;
+  let audioCtx = null;
 
-let ysdk = null;
-let player = null;
-let selected = -1;
-let gesture = null;
-let adBusy = false;
-let ready = false;
-let ended = false;
-let lastMerged = -1;
-let playing = false;
-let saveChain = Promise.resolve();
+  // ==================== DOM ====================
+  const boardEl = document.getElementById('board');
+  const coinsEl = document.getElementById('coins');
+  const bestEl = document.getElementById('best');
+  const buyBtn = document.getElementById('buyBtn');
+  const sellBtn = document.getElementById('sellBtn');
+  const adBtn = document.getElementById('adBtn');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const restartBtn = document.getElementById('restartBtn');
+  const reviveBtn = document.getElementById('reviveBtn');
+  const boardWrap = document.getElementById('board-wrap');
 
-let state = {
-  board: Array(COUNT).fill(0),
-  coins: 150,
-  record: 1,
-  over: false
-};
-
-/* Проверка сохранения */
-function validState(s) {
-  return s &&
-    Array.isArray(s.board) &&
-    s.board.length === COUNT &&
-    s.board.every(v => Number.isInteger(v) && v >= 0 && v <= CARS.length) &&
-    Number.isSafeInteger(s.coins) && s.coins >= 0 &&
-    Number.isInteger(s.record) && s.record >= 1 && s.record <= CARS.length;
-}
-
-function readLocal() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    return validState(data) ? data : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-/* Сохранение в браузере и в облаке Яндекса */
-function save() {
-  const snapshot = JSON.parse(JSON.stringify(state));
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-  } catch (_) {}
-
-  if (player) {
-    saveChain = saveChain
-      .catch(() => {})
-      .then(() => player.setData({carMergeTycoon: snapshot}, true))
-      .catch(() => {});
-  }
-}
-
-function randomEmpty() {
-  const free = [];
-  state.board.forEach((v, i) => {
-    if (v === 0) free.push(i);
-  });
-  return free.length ? free[Math.floor(Math.random() * free.length)] : -1;
-}
-
-function spawnCar() {
-  const i = randomEmpty();
-  if (i < 0) return false;
-  state.board[i] = Math.random() < 0.12 ? 2 : 1;
-  return true;
-}
-
-function updateRecord() {
-  state.record = Math.max(state.record, ...state.board);
-}
-
-function newGame() {
-  const best = state.record;
-  state = {
-    board: Array(COUNT).fill(0),
-    coins: 150,
-    record: best,
-    over: false
-  };
-  selected = -1;
-  ended = false;
-  spawnCar();
-  spawnCar();
-  spawnCar();
-  updateRecord();
-}
-
-/* Проверка соседних клеток */
-function neighbor(i, dx, dy) {
-  const x = i % SIZE + dx;
-  const y = Math.floor(i / SIZE) + dy;
-  if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return -1;
-  return y * SIZE + x;
-}
-
-function hasMerge() {
-  for (let i = 0; i < COUNT; i++) {
-    const v = state.board[i];
-    if (!v || v >= CARS.length) continue;
-    for (const [dx, dy] of [[1,0],[0,1]]) {
-      const j = neighbor(i, dx, dy);
-      if (j >= 0 && state.board[j] === v) return true;
+  // ==================== ЗВУК (Web Audio) ====================
+  function initAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
     }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   }
-  return false;
-}
-
-function isGameOver() {
-  return !state.board.includes(0) && !hasMerge();
-}
-
-function format(n) {
-  return n.toLocaleString("ru-RU");
-}
-
-/* Отрисовка поля */
-function render() {
-  boardEl.innerHTML = "";
-  state.board.forEach((v, i) => {
-    const cell = document.createElement("div");
-    cell.className = "cell" + (v ? "" : " empty");
-    cell.dataset.index = String(i);
-    if (v) {
-      const car = CARS[v - 1];
-      cell.style.background = `linear-gradient(145deg, ${car.color}, #202b3b)`;
-      cell.setAttribute("aria-label", `${car.name}, уровень ${v}`);
-      const emoji = document.createElement("span");
-      emoji.className = "car";
-      emoji.textContent = car.emoji;
-      const level = document.createElement("span");
-      level.className = "level";
-      level.textContent = `LVL ${v}`;
-      cell.append(emoji, level);
-      if (selected === i) cell.classList.add("selected");
-      if (lastMerged === i) cell.classList.add("merged");
-    }
-    boardEl.appendChild(cell);
-  });
-  lastMerged = -1;
-  $("coins").textContent = "🪙 " + format(state.coins);
-  $("record").textContent = "🏆 " + state.record;
-  const v = selected >= 0 ? state.board[selected] : 0;
-  const locked = !ready || adBusy || ended;
-  buyBtn.textContent = `Купить · ${BUY_PRICE}🪙`;
-  buyBtn.disabled = locked || state.coins < BUY_PRICE || !state.board.includes(0);
-  sellBtn.textContent = v ? `Продать · ${CARS[v - 1].price}🪙` : "Продать";
-  sellBtn.disabled = locked || !v;
-  bonusBtn.disabled = locked || !ysdk;
-  bonusBtn.hidden = !ysdk;
-  $("info").textContent = v
-    ? `${CARS[v - 1].name} · Уровень ${v}`
-    : "Выбери машину или сделай свайп";
-  overEl.hidden = !ended;
-  $("finalText").textContent = `Монеты: ${format(state.coins)} · Рекорд: ${state.record}`;
-}
-
-/* Объединение машин */
-function merge(i, j) {
-  const a = state.board[i];
-  const b = state.board[j];
-  if (!a || a !== b || a >= CARS.length) return false;
-  state.board[i] = 0;
-  state.board[j] = a + 1;
-  selected = -1;
-  lastMerged = j;
-  updateRecord();
-  spawnCar();
-  finishAction();
-  return true;
-}
-
-function finishAction() {
-  updateRecord();
-  if (isGameOver()) {
-    ended = true;
-    state.over = true;
-    selected = -1;
-    save();
-    render();
-    gameplayStop();
-    showInterstitial();
-    return;
+  function beep(freq, duration = 0.08, type = 'sine', volume = 0.08) {
+    if (!audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = volume;
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch(e) {}
   }
-  state.over = false;
-  save();
-  render();
-}
-
-function tapCell(i) {
-  if (!state.board[i]) selected = -1;
-  else selected = selected === i ? -1 : i;
-  render();
-}
-
-function swipeCell(i, dx, dy) {
-  if (!state.board[i]) return;
-  let x = 0, y = 0;
-  if (Math.abs(dx) > Math.abs(dy)) x = dx > 0 ? 1 : -1;
-  else y = dy > 0 ? 1 : -1;
-  const j = neighbor(i, x, y);
-  if (j < 0 || !merge(i, j)) {
-    selected = i;
-    render();
-  }
-}
-
-/* Управление на iPhone */
-boardEl.addEventListener("touchstart", e => {
-  e.preventDefault();
-  if (!ready || adBusy || ended || e.touches.length !== 1) {
-    gesture = null;
-    return;
-  }
-  const cell = e.target.closest(".cell");
-  if (!cell) return;
-  const t = e.touches[0];
-  gesture = {i: Number(cell.dataset.index), x: t.clientX, y: t.clientY};
-}, {passive:false});
-
-boardEl.addEventListener("touchmove", e => {
-  e.preventDefault();
-  if (e.touches.length !== 1) gesture = null;
-}, {passive:false});
-
-boardEl.addEventListener("touchend", e => {
-  e.preventDefault();
-  if (!gesture) return;
-  const g = gesture;
-  gesture = null;
-  if (!ready || adBusy || ended) return;
-  const t = e.changedTouches[0];
-  if (!t) return;
-  const dx = t.clientX - g.x;
-  const dy = t.clientY - g.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) tapCell(g.i);
-  else swipeCell(g.i, dx, dy);
-}, {passive:false});
-
-boardEl.addEventListener("touchcancel", () => { gesture = null; });
-
-/* Управление мышью */
-let mouseStart = null;
-boardEl.addEventListener("mousedown", e => {
-  if (e.button !== 0 || !ready || ended || adBusy) return;
-  const cell = e.target.closest(".cell");
-  if (cell) mouseStart = {i: Number(cell.dataset.index), x: e.clientX, y: e.clientY};
-});
-
-document.addEventListener("mouseup", e => {
-  if (!mouseStart) return;
-  const g = mouseStart;
-  mouseStart = null;
-  if (!ready || ended || adBusy) return;
-  const dx = e.clientX - g.x;
-  const dy = e.clientY - g.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) tapCell(g.i);
-  else swipeCell(g.i, dx, dy);
-});
-
-/* Покупка */
-buyBtn.addEventListener("click", () => {
-  if (!ready || adBusy || ended) return;
-  const i = randomEmpty();
-  if (i < 0 || state.coins < BUY_PRICE) return;
-  state.coins -= BUY_PRICE;
-  state.board[i] = 1;
-  selected = i;
-  finishAction();
-});
-
-/* Продажа */
-sellBtn.addEventListener("click", () => {
-  if (!ready || adBusy || ended || selected < 0) return;
-  const v = state.board[selected];
-  if (!v) return;
-  state.coins += CARS[v - 1].price;
-  state.board[selected] = 0;
-  selected = -1;
-  finishAction();
-});
-
-$("restart").addEventListener("click", () => {
-  if (adBusy) return;
-  newGame();
-  save();
-  render();
-  gameplayStart();
-});
-
-/* Уведомление Яндекса о начале и остановке игры */
-function gameplayStart() {
-  if (!ysdk || playing || !ready || ended || adBusy || document.hidden) return;
-  try {
-    ysdk.features.GameplayAPI?.start();
-    playing = true;
-  } catch (_) {}
-}
-
-function gameplayStop() {
-  if (!ysdk || !playing) return;
-  try {
-    ysdk.features.GameplayAPI?.stop();
-  } catch (_) {}
-  playing = false;
-}
-
-function endAd() {
-  adBusy = false;
-  render();
-  gameplayStart();
-}
-
-/* Полноэкранная реклама при завершении игры */
-function showInterstitial() {
-  if (!ysdk || adBusy) return;
-  adBusy = true;
-  render();
-  try {
-    ysdk.adv.showFullscreenAdv({
-      callbacks: {
-        onClose: endAd,
-        onError: endAd,
-        onOffline: endAd
-      }
-    });
-  } catch (_) {
-    endAd();
-  }
-}
-
-/* Добровольная реклама за монеты */
-bonusBtn.addEventListener("click", () => {
-  if (!ysdk || adBusy || ended || !ready) return;
-  adBusy = true;
-  gameplayStop();
-  render();
-  let rewarded = false;
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    endAd();
+  const sfx = {
+    move: () => beep(220, 0.05, 'sine', 0.04),
+    merge: () => { beep(440, 0.08, 'triangle', 0.09); setTimeout(() => beep(660, 0.1, 'triangle', 0.08), 60); },
+    sell: () => { beep(880, 0.08, 'sine', 0.08); setTimeout(() => beep(1100, 0.1, 'sine', 0.07), 70); },
+    buy: () => beep(520, 0.1, 'square', 0.06),
+    error: () => beep(140, 0.15, 'sawtooth', 0.07),
+    gameover: () => { beep(300, 0.15, 'sawtooth', 0.08); setTimeout(() => beep(200, 0.2, 'sawtooth', 0.08), 150); }
   };
-  try {
-    ysdk.adv.showRewardedVideo({
-      callbacks: {
-        onRewarded: () => {
-          if (rewarded || finished) return;
-          rewarded = true;
-          state.coins += BONUS;
-          save();
-          render();
-        },
-        onClose: finish,
-        onError: finish
-      }
-    });
-  } catch (_) {
-    finish();
-  }
-});
 
-/* Запуск на Яндекс Играх или локально */
-async function init() {
-  try {
-    if (window.YaGames) {
+  // ==================== YANDEX SDK ====================
+  async function initSDK() {
+    if (typeof YaGames === 'undefined') {
+      console.log('Yandex SDK недоступен (локальный тест / GitHub Pages)');
+      return;
+    }
+    try {
       ysdk = await YaGames.init();
+      try { player = await ysdk.getPlayer({ scopes: false }); } catch(e) { console.warn('Player not available', e); }
+    } catch(e) {
+      console.warn('Ошибка инициализации SDK:', e);
+    }
+  }
+  async function showFullscreenAd() {
+    if (!ysdk) return;
+    try { await ysdk.adv.showFullscreenAdv({ callbacks: {} }); } catch(e) {}
+  }
+  async function showRewardedAd(onReward) {
+    if (!ysdk) {
+      // Fallback для локального теста / GitHub Pages
+      if (confirm('Реклама недоступна вне Yandex Games.\nВсё равно начислить бонус (для теста)?')) onReward();
+      return;
+    }
+    try {
+      await ysdk.adv.showRewardedVideo({ callbacks: { onRewarded: onReward } });
+    } catch(e) { console.warn(e); }
+  }
+
+  // ==================== СОХРАНЕНИЕ ====================
+  function saveGame() {
+    try {
+      const data = { grid: grid.map(c => c ? c.level : 0), coins, bestLevel };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      if (player && typeof player.setData === 'function') {
+        player.setData({ save: data }, false).catch(() => {});
+      }
+    } catch(e) {}
+  }
+  async function loadGame() {
+    let data = null;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) data = JSON.parse(raw);
+    } catch(e) {}
+    if (player && typeof player.getData === 'function') {
       try {
-        player = await ysdk.getPlayer({scopes:false});
-      } catch (_) {
-        player = null;
+        const cloud = await player.getData(['save']);
+        if (cloud && cloud.save) data = cloud.save;
+      } catch(e) {}
+    }
+    if (data && Array.isArray(data.grid)) {
+      grid = data.grid.map(lvl => lvl > 0 ? { level: lvl, id: tileIdCounter++ } : null);
+      coins = typeof data.coins === 'number' ? data.coins : START_COINS;
+      bestLevel = typeof data.bestLevel === 'number' ? data.bestLevel : 1;
+    } else {
+      initNewGame();
+    }
+  }
+  function initNewGame() {
+    grid = new Array(SIZE * SIZE).fill(null);
+    coins = START_COINS;
+    bestLevel = 1;
+    selectedIndex = -1;
+    // Стартовые машины
+    spawnRandomTile(1);
+    spawnRandomTile(1);
+    spawnRandomTile(2);
+    render();
+    saveGame();
+  }
+
+  // ==================== ЛОГИКА ====================
+  function spawnRandomTile(forceLevel = 0) {
+    const empty = [];
+    for (let i = 0; i < grid.length; i++) if (!grid[i]) empty.push(i);
+    if (empty.length === 0) return false;
+    const idx = empty[Math.floor(Math.random() * empty.length)];
+    const level = forceLevel || (Math.random() < 0.85 ? 1 : 2);
+    grid[idx] = { level, id: tileIdCounter++ };
+    if (level > bestLevel) bestLevel = level;
+    return true;
+  }
+
+  function hasMoves() {
+    // Есть пустая клетка — ход есть
+    if (grid.some(c => !c)) return true;
+    // Проверяем соседей
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const i = r * SIZE + c;
+        const cur = grid[i];
+        if (!cur) continue;
+        if (c < SIZE - 1) {
+          const right = grid[i + 1];
+          if (right && right.level === cur.level) return true;
+        }
+        if (r < SIZE - 1) {
+          const down = grid[i + SIZE];
+          if (down && down.level === cur.level) return true;
+        }
       }
     }
-  } catch (_) {
-    ysdk = null;
-    player = null;
+    return false;
   }
 
-  let loaded = null;
-  if (player) {
-    try {
-      const data = await player.getData(["carMergeTycoon"]);
-      if (validState(data.carMergeTycoon)) loaded = data.carMergeTycoon;
-    } catch (_) {}
-  }
-  if (!loaded) loaded = readLocal();
-  if (loaded) {
-    state = loaded;
-    updateRecord();
-    ended = Boolean(state.over) || isGameOver();
-  } else {
-    newGame();
-  }
-  ready = true;
-  render();
-  save();
-  if (ysdk) {
-    try {
-      ysdk.features.LoadingAPI?.ready();
-    } catch (_) {}
-  }
-  gameplayStart();
-}
+  // Сдвиг в направлении: dx, dy ∈ {-1, 0, 1}
+  function move(dx, dy) {
+    if (isAnimating) return;
+    const before = grid.map(c => c ? c.level : 0).join(',');
+    let moved = false;
+    let merged = false;
 
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    gameplayStop();
-    if (ready) save();
-  } else {
-    gameplayStart();
-  }
-});
-window.addEventListener("pagehide", () => {
-  if (ready) save();
-});
+    if (dx !== 0) {
+      // Горизонтальный сдвиг
+      for (let r = 0; r < SIZE; r++) {
+        const row = [];
+        for (let c = 0; c < SIZE; c++) {
+          const val = grid[r * SIZE + c];
+          if (val) row.push(val);
+        }
+        const result = collapseLine(row);
+        if (result.merged) merged = true;
+        for (let c = 0; c < SIZE; c++) {
+          const targetC = dx > 0 ? c : SIZE - 1 - c;
+          const newVal = dx > 0 ? result.line[c] : result.line[SIZE - 1 - c];
+          grid[r * SIZE + targetC] = newVal || null;
+        }
+      }
+    } else {
+      // Вертикальный сдвиг
+      for (let c = 0; c < SIZE; c++) {
+        const col = [];
+        for (let r = 0; r < SIZE; r++) {
+          const val = grid[r * SIZE + c];
+          if (val) col.push(val);
+        }
+        const result = collapseLine(col);
+        if (result.merged) merged = true;
+        for (let r = 0; r < SIZE; r++) {
+          const targetR = dy > 0 ? r : SIZE - 1 - r;
+          const newVal = dy > 0 ? result.line[r] : result.line[SIZE - 1 - r];
+          grid[targetR * SIZE + c] = newVal || null;
+        }
+      }
+    }
 
-init();
+    const after = grid.map(c => c ? c.level : 0).join(',');
+    if (after !== before) moved = true;
+
+    if (moved) {
+      selectedIndex = -1;
+      spawnRandomTile();
+      render();
+      saveGame();
+      if (merged) sfx.merge(); else sfx.move();
+      // Проверка Game Over
+      if (!hasMoves()) {
+        setTimeout(() => triggerGameOver(), 300);
+      }
+    } else {
+      sfx.error();
+    }
+  }
+
+  // Схлопывание линии влево (первый элемент — к «стене»)
+  function collapseLine(line) {
+    const filtered = line.filter(Boolean);
+    const result = [];
+    let merged = false;
+    let i = 0;
+    while (i < filtered.length) {
+      if (i + 1 < filtered.length && filtered[i].level === filtered[i + 1].level) {
+        // Слияние
+        const newLevel = filtered[i].level + 1;
+        result.push({ level: newLevel, id: tileIdCounter++, justMerged: true });
+        if (newLevel > bestLevel) bestLevel = newLevel;
+        merged = true;
+        i += 2;
+      } else {
+        result.push(filtered[i]);
+        i++;
+      }
+    }
+    while (result.length < SIZE) result.push(null);
+    return { line: result, merged };
+  }
+
+  // ==================== ДЕЙСТВИЯ ИГРОКА ====================
+  function buyCar() {
+    if (coins < BUY_COST) { sfx.error(); return; }
+    const empty = [];
+    for (let i = 0; i < grid.length; i++) if (!grid[i]) empty.push(i);
+    if (empty.length === 0) { sfx.error(); return; }
+    coins -= BUY_COST;
+    const idx = empty[Math.floor(Math.random() * empty.length)];
+    grid[idx] = { level: 1, id: tileIdCounter++ };
+    if (1 > bestLevel) bestLevel = 1;
+    sfx.buy();
+    render();
+    saveGame();
+  }
+
+  function selectTile(index) {
+    if (!grid[index]) return;
+    selectedIndex = (selectedIndex === index) ? -1 : index;
+    render();
+  }
+
+  function sellSelected() {
+    if (selectedIndex < 0 || !grid[selectedIndex]) return;
+    const tile = grid[selectedIndex];
+    const car = CARS[tile.level - 1] || CARS[CARS.length - 1];
+    coins += car.price;
+    showFloatText(`+${car.price} 🪙`, selectedIndex);
+    grid[selectedIndex] = null;
+    selectedIndex = -1;
+    sfx.sell();
+    render();
+    saveGame();
+  }
+
+  function showFloatText(text, index) {
+    const r = Math.floor(index / SIZE);
+    const c = index % SIZE;
+    const el = document.createElement('div');
+    el.className = 'float-text';
+    el.textContent = text;
+    const cellSize = boardWrap.clientWidth / SIZE;
+    el.style.left = (c * cellSize + cellSize / 2 - 30) + 'px';
+    el.style.top = (r * cellSize + 10) + 'px';
+    boardWrap.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function triggerGameOver() {
+    sfx.gameover();
+    showFullscreenAd();
+    gameOverOverlay.classList.add('show');
+  }
+
+  function restartGame() {
+    gameOverOverlay.classList.remove('show');
+    initNewGame();
+  }
+
+  function revive() {
+    showRewardedAd(() => {
+      // Убираем одну случайную машину
+      const filled = [];
+      for (let i = 0; i < grid.length; i++) if (grid[i]) filled.push(i);
+      if (filled.length > 0) {
+        const idx = filled[Math.floor(Math.random() * filled.length)];
+        grid[idx] = null;
+        render();
+        saveGame();
+      }
+      gameOverOverlay.classList.remove('show');
+    });
+  }
+
+  // ==================== РЕНДЕР ====================
+  function render() {
+    // Очищаем только тайлы, оставляя ячейки
+    boardEl.querySelectorAll('.tile').forEach(el => el.remove());
+
+    const boardRect = boardEl.getBoundingClientRect();
+    const gap = 8;
+    const cellW = (boardRect.width - gap * (SIZE - 1)) / SIZE;
+    const cellH = (boardRect.height - gap * (SIZE - 1)) / SIZE;
+
+    // Рисуем пустые ячейки (если их нет)
+    if (!boardEl.querySelector('.cell')) {
+      for (let i = 0; i < SIZE * SIZE; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        boardEl.appendChild(cell);
+      }
+    }
+
+    // Рисуем тайлы
+    for (let i = 0; i < grid.length; i++) {
+      const tile = grid[i];
+      if (!tile) continue;
+      const r = Math.floor(i / SIZE);
+      const c = i % SIZE;
+      const car = CARS[Math.min(tile.level - 1, CARS.length - 1)];
+      const el = document.createElement('div');
+      el.className = 'tile' + (i === selectedIndex ? ' selected' : '') + (tile.justMerged ? ' merged' : '');
+      el.style.width = cellW + 'px';
+      el.style.height = cellH + 'px';
+      el.style.left = (gap + c * (cellW + gap)) + 'px';
+      el.style.top = (gap + r * (cellH + gap)) + 'px';
+      el.style.background = `linear-gradient(145deg, ${car.bg}, ${shadeColor(car.bg, -30)})`;
+      el.dataset.index = i;
+      el.innerHTML = `<div class="emoji">${car.emoji}</div><div class="lvl">LVL ${tile.level}</div>`;
+      boardEl.appendChild(el);
+      tile.justMerged = false;
+    }
+
+    // Обновляем UI
+    coinsEl.textContent = coins;
+    bestEl.textContent = bestLevel;
+    buyBtn.textContent = `Купить • ${BUY_COST} 🪙`;
+    buyBtn.disabled = coins < BUY_COST;
+
+    const hasSelection = selectedIndex >= 0 && grid[selectedIndex];
+    if (hasSelection) {
+      const car = CARS[grid[selectedIndex].level - 1];
+      sellBtn.textContent = `Продать • ${car.price} 🪙`;
+      sellBtn.disabled = false;
+    } else {
+      sellBtn.textContent = 'Продать';
+      sellBtn.disabled = true;
+    }
+  }
+
+  // Затемнение цвета
+  function shadeColor(hex, percent) {
+    const num = parseInt(hex.replace('#',''), 16);
+    let r = (num >> 16) + percent;
+    let g = ((num >> 8) & 0xff) + percent;
+    let b = (num & 0xff) + percent;
+    r = Math.max(0, Math.min(255, r));
+    g = Math.max(0, Math.min(255, g));
+    b = Math.max(0, Math.min(255, b));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  // ==================== УПРАВЛЕНИЕ ====================
+  let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
+  let touchTarget = null;
+  const SWIPE_THRESHOLD = 24;
+
+  boardEl.addEventListener('touchstart', (e) => {
+    if (isAnimating) return;
+    initAudio();
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    touchStartTime = Date.now();
+    touchTarget = e.target.closest('.tile');
+  }, { passive: true });
+
+  boardEl.addEventListener('touchend', (e) => {
+    if (isAnimating) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    const dt = Date.now() - touchStartTime;
+
+    if (Math.hypot(dx, dy) > SWIPE_THRESHOLD) {
+      // Свайп
+      if (Math.abs(dx) > Math.abs(dy)) {
+        move(dx > 0 ? 1 : -1, 0);
+      } else {
+        move(0, dy > 0 ? 1 : -1);
+      }
+    } else if (dt < 300 && touchTarget) {
+      // Тап
+      const idx = parseInt(touchTarget.dataset.index);
+      if (!isNaN(idx)) selectTile(idx);
+    }
+    touchTarget = null;
+  }, { passive: true });
+
+  // Мышь для десктопа
+  let mouseStartX = 0, mouseStartY = 0;
+  boardEl.addEventListener('mousedown', (e) => {
+    mouseStartX = e.clientX;
+    mouseStartY = e.clientY;
+  });
+  boardEl.addEventListener('mouseup', (e) => {
+    const dx = e.clientX - mouseStartX;
+    const dy = e.clientY - mouseStartY;
+    if (Math.hypot(dx, dy) > SWIPE_THRESHOLD) {
+      if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1, 0);
+      else move(0, dy > 0 ? 1 : -1);
+    }
+  });
+
+  // Кнопки
+  buyBtn.addEventListener('click', () => { initAudio(); buyCar(); });
+  sellBtn.addEventListener('click', () => { initAudio(); sellSelected(); });
+  adBtn.addEventListener('click', () => {
+    initAudio();
+    showRewardedAd(() => {
+      coins += REWARD_AD_COINS;
+      render();
+      saveGame();
+      sfx.sell();
+    });
+  });
+  restartBtn.addEventListener('click', restartGame);
+  reviveBtn.addEventListener('click', revive);
+
+  // ==================== СТАРТ ====================
+  async function start() {
+    await initSDK();
+    await loadGame();
+    render();
+    // Обновляем при ресайзе (поворот экрана)
+    window.addEventListener('resize', () => {
+      // Пересчёт позиций
+      setTimeout(render, 100);
+    });
+  }
+  start();
+})();
 </script>
 </body>
 </html>
