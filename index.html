@@ -145,7 +145,7 @@
 (() => {
   'use strict';
   const SIZE = 4, BUY_COST = 50, START_COINS = 150, REWARD_AD_COINS = 300;
-  const SAVE_KEY = 'car_merge_tycoon_v6';
+  const SAVE_KEY = 'car_merge_tycoon_v7';
 
   const CARS = [
     { img: 'IMG_4613.png',  price: 20,    bg: '#6b4a3a', fallback: '🚗' },
@@ -160,14 +160,11 @@
     { img: 'IMG_4622.webp', price: 22000, bg: '#1b1b1b', fallback: '🚀' },
   ];
 
-  // ===== АВТОУДАЛЕНИЕ ФОНА =====
-  // Кэш обработанных картинок (dataURL)
+  // ===== ЖЁСТКОЕ АВТОУДАЛЕНИЕ БЕЛОГО/КЛЕТЧАТОГО ФОНА =====
   const processedCache = {};
-  // Специальный Canvas для обработки
   const bgCanvas = document.createElement('canvas');
   const bgCtx = bgCanvas.getContext('2d', { willReadFrequently: true });
 
-  // Обработка: удаляет фон, примыкающий к краям, обрезает пустые поля
   async function processCarImage(src) {
     if (processedCache[src]) return processedCache[src];
     return new Promise((resolve) => {
@@ -175,141 +172,115 @@
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         try {
-          const result = removeBgAndTrim(img);
-          processedCache[src] = result;
-          resolve(result);
+          processedCache[src] = removeBgAndTrim(img);
         } catch (e) {
-          console.warn('BG remove failed for', src, e);
+          console.warn(e);
           processedCache[src] = src;
-          resolve(src);
         }
+        resolve(processedCache[src]);
       };
-      img.onerror = () => {
-        processedCache[src] = src;
-        resolve(src);
-      };
+      img.onerror = () => { processedCache[src] = src; resolve(src); };
       img.src = src;
     });
   }
 
+  // ГЛАВНАЯ ФУНКЦИЯ: вырезает ВЕСЬ светлый/белый/серый/клетчатый фон
+  // Не трогает только внутренние пиксели машины.
   function removeBgAndTrim(img) {
     const W = img.naturalWidth, H = img.naturalHeight;
     if (!W || !H) return img.src;
 
-    // Для больших картинок уменьшаем до 512px по большей стороне — быстрее и достаточно
+    // Уменьшаем до 512 для скорости
     const maxSide = 512;
-    const scale = Math.min(1, maxSide / Math.max(W, H));
-    const w = Math.max(1, Math.round(W * scale));
-    const h = Math.max(1, Math.round(H * scale));
-    bgCanvas.width = w;
-    bgCanvas.height = h;
+    const sc = Math.min(1, maxSide / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * sc));
+    const h = Math.max(1, Math.round(H * sc));
+    bgCanvas.width = w; bgCanvas.height = h;
     bgCtx.clearRect(0, 0, w, h);
     bgCtx.drawImage(img, 0, 0, w, h);
 
-    const imageData = bgCtx.getImageData(0, 0, w, h);
-    const data = imageData.data;
+    const id = bgCtx.getImageData(0, 0, w, h);
+    const data = id.data;
 
-    // Определяем цвет фона по углам (усредняем)
-    const corners = [
-      [0,0], [w-1,0], [0,h-1], [w-1,h-1],
-      [Math.floor(w/2),0], [Math.floor(w/2),h-1],
-      [0,Math.floor(h/2)], [w-1,Math.floor(h/2)]
-    ];
-    let bgR=0, bgG=0, bgB=0, cnt=0;
-    const cornerSamples = [];
-    for (const [cx, cy] of corners) {
-      const idx = (cy * w + cx) * 4;
-      cornerSamples.push([data[idx], data[idx+1], data[idx+2], data[idx+3]]);
-    }
-    // Проверяем, есть ли прозрачность в углах — тогда фон уже прозрачный
-    const alreadyTransparent = cornerSamples.every(c => c[3] < 30);
-    if (alreadyTransparent) {
-      // Просто обрежем пустые поля по альфе
-      return trimByAlpha(imageData, w, h);
-    }
-
-    // Фон не прозрачный — считаем средний цвет углов
-    for (const c of cornerSamples) { bgR += c[0]; bgG += c[1]; bgB += c[2]; cnt++; }
-    bgR /= cnt; bgG /= cnt; bgB /= cnt;
-
-    // Проверка: шахматка? (быстрые скачки цвета между соседними углами)
-    let variance = 0;
-    for (const c of cornerSamples) {
-      variance += Math.abs(c[0]-bgR) + Math.abs(c[1]-bgG) + Math.abs(c[2]-bgB);
-    }
-    variance /= cnt;
-    const isCheckerboard = variance > 60;
-    const isBlackBg = bgR < 40 && bgG < 40 && bgB < 40;
-    const isWhiteBg = bgR > 215 && bgG > 215 && bgB > 215;
-
-    // Допуск по цвету
-    const tolerance = isCheckerboard ? 55 : (isBlackBg || isWhiteBg ? 35 : 45);
-
-    // BFS от краёв: помечаем «фон» только если пиксель связан с краем
-    const visited = new Uint8Array(w * h);
+    // Маска фона
     const isBg = new Uint8Array(w * h);
+    const visited = new Uint8Array(w * h);
     const queue = [];
 
-    // Функция проверки, похож ли пиксель на фон
-    function isBgColor(r, g, b) {
-      if (isCheckerboard) {
-        // Серое или белое (шахматка — серо-белые клетки)
-        const max = Math.max(r,g,b), min = Math.min(r,g,b);
-        const sat = max - min;
-        // Шахматка серая (низкая насыщенность) и светлая или средне-светлая
-        const lum = (r + g + b) / 3;
-        return sat < 25 && lum > 130;
-      }
-      // Обычный фон — близость к среднему цвету
-      const dr = r - bgR, dg = g - bgG, db = b - bgB;
-      return Math.sqrt(dr*dr + dg*dg + db*db) < tolerance * 2;
+    // Критерий фона: светлый (яркость > 180) ИЛИ серый (насыщенность < 35 И яркость > 150)
+    // Это ловит и белый, и серую шахматку.
+    function looksLikeBg(r, g, b) {
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const sat = max - min;
+      const lum = (r + g + b) / 3;
+      if (lum > 235) return true;                    // чисто белый
+      if (sat < 30 && lum > 150) return true;        // серый / шахматка
+      if (sat < 15 && lum > 120) return true;        // тёмно-серый
+      return false;
     }
 
-    // Стартуем BFS с краёв
+    // BFS от всех краёв
     function tryPush(x, y) {
       if (x < 0 || y < 0 || x >= w || y >= h) return;
       const idx = y * w + x;
       if (visited[idx]) return;
       const i4 = idx * 4;
-      if (data[i4+3] < 30) { visited[idx] = 1; isBg[idx] = 1; queue.push([x, y]); return; } // уже прозрачный
-      if (isBgColor(data[i4], data[i4+1], data[i4+2])) {
-        visited[idx] = 1;
-        isBg[idx] = 1;
+      const a = data[i4 + 3];
+      if (a < 20) { visited[idx] = 1; isBg[idx] = 1; queue.push([x, y]); return; } // уже прозрачный
+      if (looksLikeBg(data[i4], data[i4+1], data[i4+2])) {
+        visited[idx] = 1; isBg[idx] = 1;
         queue.push([x, y]);
       }
     }
 
-    // Все пиксели по периметру
-    for (let x = 0; x < w; x++) { tryPush(x, 0); tryPush(x, h-1); }
-    for (let y = 0; y < h; y++) { tryPush(0, y); tryPush(w-1, y); }
+    for (let x = 0; x < w; x++) { tryPush(x, 0); tryPush(x, h - 1); }
+    for (let y = 0; y < h; y++) { tryPush(0, y); tryPush(w - 1, y); }
 
-    // BFS
     let head = 0;
     while (head < queue.length) {
       const [x, y] = queue[head++];
-      tryPush(x+1, y);
-      tryPush(x-1, y);
-      tryPush(x, y+1);
-      tryPush(x, y-1);
+      tryPush(x + 1, y); tryPush(x - 1, y);
+      tryPush(x, y + 1); tryPush(x, y - 1);
     }
 
-    // Удаляем фон
+    // Заливаем найденный фон прозрачностью
     for (let i = 0; i < w * h; i++) {
-      if (isBg[i]) data[i*4+3] = 0;
+      if (isBg[i]) data[i * 4 + 3] = 0;
     }
 
-    bgCtx.putImageData(imageData, 0, 0);
-    return trimByAlpha(imageData, w, h);
+    // Дополнительно: делаем «мягкую» кромку — пиксели, которые рядом с прозрачными и светлые, тоже прозрачим
+    for (let pass = 0; pass < 2; pass++) {
+      const toClear = [];
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = y * w + x;
+          if (data[idx * 4 + 3] === 0) continue;
+          const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
+          let transparentNeighbors = 0;
+          for (const n of neighbors) if (data[n * 4 + 3] < 20) transparentNeighbors++;
+          if (transparentNeighbors >= 2) {
+            const i4 = idx * 4;
+            const r = data[i4], g = data[i4+1], b = data[i4+2];
+            const max = Math.max(r,g,b), min = Math.min(r,g,b);
+            const sat = max - min;
+            const lum = (r + g + b) / 3;
+            if (sat < 40 && lum > 110) toClear.push(idx);
+          }
+        }
+      }
+      for (const idx of toClear) data[idx * 4 + 3] = 0;
+    }
+
+    bgCtx.putImageData(id, 0, 0);
+    return trimByAlpha(id, w, h);
   }
 
-  // Обрезка пустых полей по альфа-каналу + возврат через новый canvas
   function trimByAlpha(imageData, w, h) {
     const data = imageData.data;
     let minX = w, minY = h, maxX = -1, maxY = -1;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const a = data[(y * w + x) * 4 + 3];
-        if (a > 20) {
+        if (data[(y * w + x) * 4 + 3] > 20) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -318,23 +289,14 @@
       }
     }
     if (maxX < 0) return bgCanvas.toDataURL('image/png');
-    // Небольшой отступ
-    const pad = 2;
-    minX = Math.max(0, minX - pad);
-    minY = Math.max(0, minY - pad);
-    maxX = Math.min(w - 1, maxX + pad);
-    maxY = Math.min(h - 1, maxY + pad);
+    const pad = 4;
+    minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+    maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
 
-    const tw = maxX - minX + 1;
-    const th = maxY - minY + 1;
+    const tw = maxX - minX + 1, th = maxY - minY + 1;
     const out = document.createElement('canvas');
-    out.width = tw;
-    out.height = th;
-    const octx = out.getContext('2d');
-    octx.putImageData(imageData, -minX, -minY);
-    // Перерисовываем без сдвига
-    // Примечание: putImageData не поддерживает смещение при масштабировании, поэтому делаем через drawImage
     out.width = tw; out.height = th;
+    const octx = out.getContext('2d');
     octx.clearRect(0, 0, tw, th);
     octx.drawImage(bgCanvas, minX, minY, tw, th, 0, 0, tw, th);
     return out.toDataURL('image/png');
@@ -590,7 +552,6 @@
       el.dataset.index=i;
       const img = document.createElement('img');
       img.alt = car.fallback;
-      // Асинхронная обработка фона
       processCarImage(car.img).then(src => { img.src = src; }).catch(()=>{ img.src = car.img; });
       img.onerror = () => { img.replaceWith(document.createTextNode(car.fallback)); el.style.fontSize='28px'; };
       el.appendChild(img);
