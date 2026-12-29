@@ -145,9 +145,8 @@
 (() => {
   'use strict';
   const SIZE = 4, BUY_COST = 50, START_COINS = 150, REWARD_AD_COINS = 300;
-  const SAVE_KEY = 'car_merge_tycoon_v5';
+  const SAVE_KEY = 'car_merge_tycoon_v6';
 
-  // Ровно твои 10 файлов в порядке скрина (ржавая → Bugatti)
   const CARS = [
     { img: 'IMG_4613.png',  price: 20,    bg: '#6b4a3a', fallback: '🚗' },
     { img: 'IMG_4614.jpeg', price: 45,    bg: '#e63946', fallback: '🚗' },
@@ -161,6 +160,187 @@
     { img: 'IMG_4622.webp', price: 22000, bg: '#1b1b1b', fallback: '🚀' },
   ];
 
+  // ===== АВТОУДАЛЕНИЕ ФОНА =====
+  // Кэш обработанных картинок (dataURL)
+  const processedCache = {};
+  // Специальный Canvas для обработки
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d', { willReadFrequently: true });
+
+  // Обработка: удаляет фон, примыкающий к краям, обрезает пустые поля
+  async function processCarImage(src) {
+    if (processedCache[src]) return processedCache[src];
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const result = removeBgAndTrim(img);
+          processedCache[src] = result;
+          resolve(result);
+        } catch (e) {
+          console.warn('BG remove failed for', src, e);
+          processedCache[src] = src;
+          resolve(src);
+        }
+      };
+      img.onerror = () => {
+        processedCache[src] = src;
+        resolve(src);
+      };
+      img.src = src;
+    });
+  }
+
+  function removeBgAndTrim(img) {
+    const W = img.naturalWidth, H = img.naturalHeight;
+    if (!W || !H) return img.src;
+
+    // Для больших картинок уменьшаем до 512px по большей стороне — быстрее и достаточно
+    const maxSide = 512;
+    const scale = Math.min(1, maxSide / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * scale));
+    const h = Math.max(1, Math.round(H * scale));
+    bgCanvas.width = w;
+    bgCanvas.height = h;
+    bgCtx.clearRect(0, 0, w, h);
+    bgCtx.drawImage(img, 0, 0, w, h);
+
+    const imageData = bgCtx.getImageData(0, 0, w, h);
+    const data = imageData.data;
+
+    // Определяем цвет фона по углам (усредняем)
+    const corners = [
+      [0,0], [w-1,0], [0,h-1], [w-1,h-1],
+      [Math.floor(w/2),0], [Math.floor(w/2),h-1],
+      [0,Math.floor(h/2)], [w-1,Math.floor(h/2)]
+    ];
+    let bgR=0, bgG=0, bgB=0, cnt=0;
+    const cornerSamples = [];
+    for (const [cx, cy] of corners) {
+      const idx = (cy * w + cx) * 4;
+      cornerSamples.push([data[idx], data[idx+1], data[idx+2], data[idx+3]]);
+    }
+    // Проверяем, есть ли прозрачность в углах — тогда фон уже прозрачный
+    const alreadyTransparent = cornerSamples.every(c => c[3] < 30);
+    if (alreadyTransparent) {
+      // Просто обрежем пустые поля по альфе
+      return trimByAlpha(imageData, w, h);
+    }
+
+    // Фон не прозрачный — считаем средний цвет углов
+    for (const c of cornerSamples) { bgR += c[0]; bgG += c[1]; bgB += c[2]; cnt++; }
+    bgR /= cnt; bgG /= cnt; bgB /= cnt;
+
+    // Проверка: шахматка? (быстрые скачки цвета между соседними углами)
+    let variance = 0;
+    for (const c of cornerSamples) {
+      variance += Math.abs(c[0]-bgR) + Math.abs(c[1]-bgG) + Math.abs(c[2]-bgB);
+    }
+    variance /= cnt;
+    const isCheckerboard = variance > 60;
+    const isBlackBg = bgR < 40 && bgG < 40 && bgB < 40;
+    const isWhiteBg = bgR > 215 && bgG > 215 && bgB > 215;
+
+    // Допуск по цвету
+    const tolerance = isCheckerboard ? 55 : (isBlackBg || isWhiteBg ? 35 : 45);
+
+    // BFS от краёв: помечаем «фон» только если пиксель связан с краем
+    const visited = new Uint8Array(w * h);
+    const isBg = new Uint8Array(w * h);
+    const queue = [];
+
+    // Функция проверки, похож ли пиксель на фон
+    function isBgColor(r, g, b) {
+      if (isCheckerboard) {
+        // Серое или белое (шахматка — серо-белые клетки)
+        const max = Math.max(r,g,b), min = Math.min(r,g,b);
+        const sat = max - min;
+        // Шахматка серая (низкая насыщенность) и светлая или средне-светлая
+        const lum = (r + g + b) / 3;
+        return sat < 25 && lum > 130;
+      }
+      // Обычный фон — близость к среднему цвету
+      const dr = r - bgR, dg = g - bgG, db = b - bgB;
+      return Math.sqrt(dr*dr + dg*dg + db*db) < tolerance * 2;
+    }
+
+    // Стартуем BFS с краёв
+    function tryPush(x, y) {
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const idx = y * w + x;
+      if (visited[idx]) return;
+      const i4 = idx * 4;
+      if (data[i4+3] < 30) { visited[idx] = 1; isBg[idx] = 1; queue.push([x, y]); return; } // уже прозрачный
+      if (isBgColor(data[i4], data[i4+1], data[i4+2])) {
+        visited[idx] = 1;
+        isBg[idx] = 1;
+        queue.push([x, y]);
+      }
+    }
+
+    // Все пиксели по периметру
+    for (let x = 0; x < w; x++) { tryPush(x, 0); tryPush(x, h-1); }
+    for (let y = 0; y < h; y++) { tryPush(0, y); tryPush(w-1, y); }
+
+    // BFS
+    let head = 0;
+    while (head < queue.length) {
+      const [x, y] = queue[head++];
+      tryPush(x+1, y);
+      tryPush(x-1, y);
+      tryPush(x, y+1);
+      tryPush(x, y-1);
+    }
+
+    // Удаляем фон
+    for (let i = 0; i < w * h; i++) {
+      if (isBg[i]) data[i*4+3] = 0;
+    }
+
+    bgCtx.putImageData(imageData, 0, 0);
+    return trimByAlpha(imageData, w, h);
+  }
+
+  // Обрезка пустых полей по альфа-каналу + возврат через новый canvas
+  function trimByAlpha(imageData, w, h) {
+    const data = imageData.data;
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const a = data[(y * w + x) * 4 + 3];
+        if (a > 20) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return bgCanvas.toDataURL('image/png');
+    // Небольшой отступ
+    const pad = 2;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(w - 1, maxX + pad);
+    maxY = Math.min(h - 1, maxY + pad);
+
+    const tw = maxX - minX + 1;
+    const th = maxY - minY + 1;
+    const out = document.createElement('canvas');
+    out.width = tw;
+    out.height = th;
+    const octx = out.getContext('2d');
+    octx.putImageData(imageData, -minX, -minY);
+    // Перерисовываем без сдвига
+    // Примечание: putImageData не поддерживает смещение при масштабировании, поэтому делаем через drawImage
+    out.width = tw; out.height = th;
+    octx.clearRect(0, 0, tw, th);
+    octx.drawImage(bgCanvas, minX, minY, tw, th, 0, 0, tw, th);
+    return out.toDataURL('image/png');
+  }
+
+  // ===== СОСТОЯНИЕ =====
   let grid = [], coins = START_COINS, bestLevel = 1, selectedIndex = -1, tileIdCounter = 1;
   let ysdk = null, player = null, audioCtx = null;
   let trackCars = [], trackAnimFrame = null;
@@ -338,11 +518,18 @@
     sfx.track(); spawnRandomTile(); render(); saveGame();
   }
 
-  function addCarToTrack(imgSrc, fallback, level) {
+  async function addCarToTrack(imgSrc, fallback, level) {
     const el = document.createElement('div'); el.className='track-car';
-    const img = document.createElement('img'); img.src = imgSrc; img.alt = fallback;
-    img.onerror = () => { img.replaceWith(document.createTextNode(fallback)); el.style.fontSize='28px'; };
+    const img = document.createElement('img');
+    img.alt = fallback;
     el.appendChild(img); trackEl.appendChild(el);
+    try {
+      const src = await processCarImage(imgSrc);
+      img.src = src;
+    } catch(e) {
+      img.replaceWith(document.createTextNode(fallback)); el.style.fontSize='28px';
+    }
+    img.onerror = () => { img.replaceWith(document.createTextNode(fallback)); el.style.fontSize='28px'; };
     trackCars.push({ el, angle: Math.random()*Math.PI*2, speed: 0.015 + Math.random()*0.008 });
     updateTrackUI(); if (!trackAnimFrame) animateTrack();
   }
@@ -402,7 +589,9 @@
       el.style.left=(c*(cellW+gap))+'px'; el.style.top=(r*(cellH+gap))+'px';
       el.dataset.index=i;
       const img = document.createElement('img');
-      img.src = car.img; img.alt = car.fallback;
+      img.alt = car.fallback;
+      // Асинхронная обработка фона
+      processCarImage(car.img).then(src => { img.src = src; }).catch(()=>{ img.src = car.img; });
       img.onerror = () => { img.replaceWith(document.createTextNode(car.fallback)); el.style.fontSize='28px'; };
       el.appendChild(img);
       boardEl.appendChild(el);
@@ -423,7 +612,7 @@
     }
   }
 
-  // ==================== СВАЙП-СВАП ====================
+  // ===== СВАЙП-СВАП =====
   function getCellFromPoint(x, y) {
     const rect = boardEl.getBoundingClientRect();
     if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return -1;
@@ -462,19 +651,15 @@
     const moved = drag.moved;
     const x = e.clientX, y = e.clientY;
     const targetIdx = moved ? getCellFromPoint(x, y) : -1;
-
     el.classList.remove('dragging');
     el.style.transform = '';
     drag = null;
-
     if (moved && targetIdx >= 0 && targetIdx !== idxFrom) {
       trySwapOrMerge(idxFrom, targetIdx);
     } else if (!moved) {
-      // Тап — выделение
       if (selectedIndex === idxFrom) {
         selectedIndex = -1; render();
       } else if (selectedIndex >= 0 && grid[selectedIndex] && grid[idxFrom] && grid[selectedIndex].level === grid[idxFrom].level) {
-        // Тап-тап на две одинаковые — тоже сливаем
         mergeTiles(selectedIndex, idxFrom);
       } else {
         selectedIndex = idxFrom; render();
@@ -485,7 +670,6 @@
   boardEl.addEventListener('pointerup', endDrag);
   boardEl.addEventListener('pointercancel', endDrag);
 
-  // Кнопки
   buyBtn.addEventListener('click', buyCar);
   sellBtn.addEventListener('click', sellSelected);
   trackBtn.addEventListener('click', sendToTrack);
@@ -493,15 +677,12 @@
     initAudio();
     showRewardedAd(() => {
       coins += REWARD_AD_COINS;
-      render();
-      saveGame();
-      sfx.sell();
+      render(); saveGame(); sfx.sell();
     });
   });
   restartBtn.addEventListener('click', restartGame);
   reviveBtn.addEventListener('click', revive);
 
-  // СТАРТ
   async function start() {
     await initSDK();
     await loadGame();
