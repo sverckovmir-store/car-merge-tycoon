@@ -3,136 +3,591 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0e1a">
 <title>Car Merge Tycoon</title>
 <script src="/sdk.js"></script>
 <style>
+  /* ============================================================
+     ПЕРЕМЕННЫЕ ТЕМЫ
+     ============================================================ */
   :root {
-    --bg-dark: #0a0e1a; --bg-panel: #12182b; --bg-card: #1a2238;
-    --accent: #00e5ff; --gold: #ffd700; --text: #e8f0ff; --muted: #6b7a99;
+    --bg-dark: #0a0e1a;
+    --bg-panel: #12182b;
+    --bg-card: #1a2238;
+    --bg-card-hi: #222d4a;
+    --accent: #00e5ff;
+    --accent-dim: rgba(0, 229, 255, 0.25);
+    --gold: #ffd700;
+    --gold-dim: rgba(255, 215, 0, 0.35);
+    --green: #00e676;
+    --green-dark: #00a854;
+    --red: #ff5252;
+    --orange: #ff9800;
+    --purple: #b900ff;
+    --text: #e8f0ff;
+    --muted: #6b7a99;
+    --shadow-soft: 0 4px 20px rgba(0,0,0,0.5);
+    --shadow-glow: 0 0 25px rgba(0,229,255,0.4);
   }
-  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
-  html, body { height:100%; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    background:var(--bg-dark); color:var(--text); touch-action:none; }
-  #app { display:flex; flex-direction:column; align-items:center; height:100%; max-width:480px; margin:0 auto;
-    padding:8px 12px calc(8px + env(safe-area-inset-bottom)); gap:6px; }
 
-  .track-section { width:100%; flex-shrink:0; }
-  .track-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding:0 4px; }
-  .track-title { font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:1px; }
-  .track-hint { font-size:10px; color:var(--muted); }
-  #track { position:relative; width:100%; height:110px; background:linear-gradient(180deg,#1a2238,#0f1626);
-    border-radius:18px; border:2px solid rgba(0,229,255,0.25); overflow:hidden;
-    box-shadow:inset 0 0 30px rgba(0,229,255,0.08), 0 4px 20px rgba(0,0,0,0.5); }
-  #track::before { content:''; position:absolute; inset:10px 20px; border-radius:50%;
-    border:3px dashed rgba(255,255,255,0.12); pointer-events:none; }
-  #track::after { content:''; position:absolute; inset:10px 20px; border-radius:50%;
-    border:1px solid rgba(0,229,255,0.15); pointer-events:none; }
-  .track-car { position:absolute; width:40px; height:40px; display:flex; align-items:center; justify-content:center;
-    will-change:transform; z-index:2; }
-  .track-car img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
-  .track-empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    font-size:11px; color:var(--muted); text-align:center; padding:0 30px; z-index:1; }
+  /* ============================================================
+     СБРОС
+     ============================================================ */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    position: fixed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--bg-dark);
+    color: var(--text);
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+  }
 
-  .top-bar { display:flex; gap:8px; width:100%; flex-shrink:0; }
-  .stat-card { flex:1; background:var(--bg-panel); border:1px solid rgba(0,229,255,0.15); border-radius:14px;
-    padding:8px 12px; display:flex; align-items:center; gap:8px; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
-  .stat-icon { font-size:20px; }
-  .stat-info { flex:1; }
-  .stat-label { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; }
-  .stat-value { font-size:18px; font-weight:900; color:var(--gold); line-height:1.1; }
+  /* ============================================================
+     КОНТЕЙНЕР ПРИЛОЖЕНИЯ
+     ============================================================ */
+  #app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    gap: 6px;
+    position: relative;
+    z-index: 1;
+  }
 
-  #board-wrap { position:relative; width:100%; aspect-ratio:1/1; max-width:380px; background:var(--bg-panel);
-    border-radius:20px; padding:10px; border:1px solid rgba(0,229,255,0.2);
-    box-shadow:0 8px 30px rgba(0,0,0,0.6), inset 0 0 40px rgba(0,229,255,0.04); }
-  #board { position:relative; width:100%; height:100%; display:grid;
-    grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:8px; }
-  .cell { background:var(--bg-card); border-radius:14px; border:1px solid rgba(255,255,255,0.04); }
-  .tile { position:absolute; display:flex; align-items:center; justify-content:center; border-radius:14px;
-    cursor:pointer; transition:transform 0.18s cubic-bezier(.4,0,.2,1), left 0.18s ease, top 0.18s ease,
-    box-shadow 0.18s ease, opacity 0.18s ease; will-change:transform, left, top; z-index:2;
-    border:2px solid rgba(255,255,255,0.1); background:var(--bg-card); padding:4px; overflow:hidden; }
-  .tile img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 3px 4px rgba(0,0,0,0.6));
-    pointer-events:none; transition:transform 0.18s ease; }
-  .tile img.blend { mix-blend-mode: multiply; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6)) contrast(1.05); }
-  .tile.selected { box-shadow:0 0 0 3px var(--accent), 0 0 25px rgba(0,229,255,0.7);
-    border-color:var(--accent); transform:scale(1.06); z-index:5; }
-  .tile.dragging { z-index:10; transform:scale(1.12);
-    box-shadow:0 0 0 3px var(--gold), 0 0 30px rgba(255,215,0,0.8); transition:none; }
-  .tile.merged { animation:mergePop 0.35s cubic-bezier(.34,1.56,.64,1); }
-  @keyframes mergePop { 0%{transform:scale(0.5);opacity:0.5;} 60%{transform:scale(1.25);} 100%{transform:scale(1);opacity:1;} }
-  .tile.appear { animation:tileAppear 0.25s ease-out; }
-  @keyframes tileAppear { 0%{transform:scale(0.3);opacity:0;} 100%{transform:scale(1);opacity:1;} }
-  .tile.dying { animation:tileDie 0.2s ease-out forwards; }
-  @keyframes tileDie { 100%{transform:scale(0.2);opacity:0;} }
+  /* Фоновое свечение */
+  #app::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(0,229,255,0.08), transparent 50%),
+      radial-gradient(circle at 80% 100%, rgba(185,0,255,0.08), transparent 50%);
+    pointer-events: none;
+    z-index: -1;
+  }
 
-  .controls { width:100%; display:flex; gap:8px; flex-shrink:0; }
-  .btn { flex:1; border:none; border-radius:14px; padding:13px 8px; font-size:14px; font-weight:800;
-    color:#fff; cursor:pointer; transition:transform 0.08s ease, opacity 0.15s, filter 0.15s;
-    display:flex; align-items:center; justify-content:center; gap:5px; }
-  .btn:active { transform:scale(0.95); filter:brightness(1.2); }
-  .btn:disabled { opacity:0.35; filter:grayscale(0.6); }
-  .btn-buy { background:linear-gradient(135deg,#00e676,#00a854); box-shadow:0 4px 0 #007038,0 6px 15px rgba(0,230,118,0.3); }
-  .btn-sell { background:linear-gradient(135deg,#ff9800,#e65100); box-shadow:0 4px 0 #b34700,0 6px 15px rgba(255,152,0,0.3); }
-  .btn-track { background:linear-gradient(135deg,#00e5ff,#0088cc); box-shadow:0 4px 0 #005580,0 6px 15px rgba(0,229,255,0.3); }
-  .btn-ad { background:linear-gradient(135deg,#b900ff,#7b00cc); box-shadow:0 4px 0 #4d0080,0 6px 15px rgba(185,0,255,0.3); }
-  .hint { font-size:10px; color:var(--muted); text-align:center; line-height:1.4; flex-shrink:0; }
+  /* ============================================================
+     ТРАССА / СТАДИОН
+     ============================================================ */
+  .track-section {
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .track-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 0 4px;
+  }
+  .track-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    text-shadow: 0 0 10px var(--accent-dim);
+  }
+  .track-hint {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  #track {
+    position: relative;
+    width: 100%;
+    height: 112px;
+    background: linear-gradient(180deg, #1a2238 0%, #0f1626 100%);
+    border-radius: 18px;
+    border: 2px solid var(--accent-dim);
+    overflow: hidden;
+    box-shadow:
+      inset 0 0 30px rgba(0, 229, 255, 0.08),
+      0 4px 20px rgba(0, 0, 0, 0.5);
+  }
+  #track::before {
+    content: '';
+    position: absolute;
+    inset: 12px 24px;
+    border-radius: 50%;
+    border: 3px dashed rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+  }
+  #track::after {
+    content: '';
+    position: absolute;
+    inset: 12px 24px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 229, 255, 0.15);
+    pointer-events: none;
+  }
+  .track-car {
+    position: absolute;
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+    z-index: 2;
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(26, 34, 56, 0.85);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .track-car img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.7));
+    pointer-events: none;
+  }
+  .track-car img.blend {
+    mix-blend-mode: multiply;
+  }
+  .track-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 0 34px;
+    line-height: 1.4;
+    z-index: 1;
+    font-weight: 600;
+  }
 
-  .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(8px);
-    display:flex; align-items:center; justify-content:center; z-index:100; opacity:0; pointer-events:none;
-    transition:opacity 0.25s ease; }
-  .overlay.show { opacity:1; pointer-events:auto; }
-  .modal { background:var(--bg-panel); border:1px solid rgba(0,229,255,0.3); border-radius:22px;
-    padding:26px 22px; width:85%; max-width:320px; text-align:center; transform:translateY(30px) scale(0.9);
-    transition:transform 0.3s cubic-bezier(.34,1.56,.64,1); box-shadow:0 20px 60px rgba(0,229,255,0.2); }
-  .overlay.show .modal { transform:translateY(0) scale(1); }
-  .modal h2 { font-size:22px; margin-bottom:8px; color:#ff5252; }
-  .modal p { font-size:13px; color:var(--muted); margin-bottom:18px; line-height:1.5; }
-  .modal .btn { width:100%; margin-bottom:8px; }
+  /* ============================================================
+     СТАТИСТИКА
+     ============================================================ */
+  .top-bar {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--bg-panel);
+    border: 1px solid var(--accent-dim);
+    border-radius: 14px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    transition: box-shadow 0.2s;
+  }
+  .stat-card.pulse {
+    box-shadow: 0 0 20px var(--gold-dim);
+  }
+  .stat-icon {
+    font-size: 20px;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5));
+  }
+  .stat-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 700;
+  }
+  .stat-value {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1.1;
+    text-shadow: 0 0 8px var(--gold-dim);
+  }
 
-  .float-text { position:absolute; font-weight:900; font-size:16px; color:var(--gold); pointer-events:none;
-    z-index:20; text-shadow:0 2px 8px rgba(255,215,0,0.8); animation:floatUp 0.9s ease-out forwards; }
-  @keyframes floatUp { 0%{transform:translateY(0) scale(0.8);opacity:1;}
-    50%{transform:translateY(-25px) scale(1.1);opacity:1;} 100%{transform:translateY(-50px) scale(0.9);opacity:0;} }
-  .particle { position:absolute; width:6px; height:6px; border-radius:50%; pointer-events:none; z-index:15;
-    animation:particleFly 0.6s ease-out forwards; }
-  @keyframes particleFly { 0%{transform:translate(0,0) scale(1);opacity:1;}
-    100%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:0;} }
+  /* ============================================================
+     ПОЛЕ (ГАРАЖ)
+     ============================================================ */
+  #board-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-width: 380px;
+    background: var(--bg-panel);
+    border-radius: 20px;
+    padding: 10px;
+    border: 1px solid var(--accent-dim);
+    box-shadow:
+      0 8px 30px rgba(0,0,0,0.6),
+      inset 0 0 40px rgba(0, 229, 255, 0.04);
+  }
+  #board {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .cell {
+    background: var(--bg-card);
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.04);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .tile {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    cursor: pointer;
+    transition:
+      transform 0.18s cubic-bezier(.4,0,.2,1),
+      left 0.18s cubic-bezier(.4,0,.2,1),
+      top 0.18s cubic-bezier(.4,0,.2,1),
+      box-shadow 0.18s ease,
+      opacity 0.18s ease;
+    will-change: transform, left, top;
+    z-index: 2;
+    border: 2px solid rgba(255,255,255,0.08);
+    background: var(--bg-card);
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .tile .img-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--bg-card);
+    position: relative;
+  }
+  .tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    transition: transform 0.18s ease;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6));
+    -webkit-user-drag: none;
+  }
+  .tile img.blend {
+    mix-blend-mode: multiply;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6)) contrast(1.06) brightness(1.08);
+  }
+  .tile img.crop-edge {
+    transform: scale(1.22);
+  }
+  .tile .lvl-badge {
+    position: absolute;
+    bottom: 2px;
+    right: 4px;
+    font-size: 9px;
+    font-weight: 900;
+    color: rgba(255,255,255,0.75);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .tile.selected {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 0 25px rgba(0,229,255,0.7);
+    border-color: var(--accent);
+    transform: scale(1.06);
+    z-index: 5;
+  }
+  .tile.dragging {
+    z-index: 10;
+    transform: scale(1.12);
+    box-shadow:
+      0 0 0 3px var(--gold),
+      0 0 30px rgba(255,215,0,0.8);
+    transition: none;
+  }
+  .tile.merged {
+    animation: mergePop 0.35s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes mergePop {
+    0%   { transform: scale(0.5); opacity: 0.5; }
+    60%  { transform: scale(1.28); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .tile.appear {
+    animation: tileAppear 0.28s ease-out;
+  }
+  @keyframes tileAppear {
+    0%   { transform: scale(0.3); opacity: 0; }
+    70%  { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .tile.dying {
+    animation: tileDie 0.22s ease-out forwards;
+  }
+  @keyframes tileDie {
+    100% { transform: scale(0.2) rotate(20deg); opacity: 0; }
+  }
+  .tile.shake {
+    animation: tileShake 0.25s ease;
+  }
+  @keyframes tileShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  /* ============================================================
+     КНОПКИ
+     ============================================================ */
+  .controls {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 13px 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.08s ease, opacity 0.15s, filter 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    letter-spacing: 0.2px;
+    font-family: inherit;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  }
+  .btn:active {
+    transform: scale(0.95);
+    filter: brightness(1.15);
+  }
+  .btn:disabled {
+    opacity: 0.35;
+    filter: grayscale(0.6);
+    cursor: not-allowed;
+  }
+  .btn-buy {
+    background: linear-gradient(135deg, var(--green), var(--green-dark));
+    box-shadow: 0 4px 0 #007038, 0 6px 15px rgba(0,230,118,0.3);
+  }
+  .btn-sell {
+    background: linear-gradient(135deg, #ff9800, #e65100);
+    box-shadow: 0 4px 0 #b34700, 0 6px 15px rgba(255,152,0,0.3);
+  }
+  .btn-track {
+    background: linear-gradient(135deg, var(--accent), #0088cc);
+    box-shadow: 0 4px 0 #005580, 0 6px 15px rgba(0,229,255,0.3);
+  }
+  .btn-ad {
+    background: linear-gradient(135deg, var(--purple), #7b00cc);
+    box-shadow: 0 4px 0 #4d0080, 0 6px 15px rgba(185,0,255,0.3);
+    width: 100%;
+    margin-top: 0;
+  }
+  .hint {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.4;
+    flex-shrink: 0;
+    padding: 0 6px;
+    font-weight: 600;
+  }
+
+  /* ============================================================
+     ОВЕРЛЕЙ / МОДАЛКА
+     ============================================================ */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal {
+    background: var(--bg-panel);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 22px;
+    padding: 26px 22px;
+    width: 85%;
+    max-width: 320px;
+    text-align: center;
+    transform: translateY(30px) scale(0.9);
+    transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 0 20px 60px rgba(0, 229, 255, 0.25);
+  }
+  .overlay.show .modal {
+    transform: translateY(0) scale(1);
+  }
+  .modal h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+    color: var(--red);
+    font-weight: 900;
+  }
+  .modal p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 18px;
+    line-height: 1.5;
+  }
+  .modal .btn {
+    width: 100%;
+    margin-bottom: 8px;
+    flex: none;
+  }
+
+  /* ============================================================
+     ВСПЛЫВАЮЩИЙ ТЕКСТ
+     ============================================================ */
+  .float-text {
+    position: absolute;
+    font-weight: 900;
+    font-size: 17px;
+    color: var(--gold);
+    pointer-events: none;
+    z-index: 20;
+    text-shadow: 0 2px 8px rgba(255, 215, 0, 0.8), 0 0 4px rgba(0,0,0,0.9);
+    animation: floatUp 0.9s ease-out forwards;
+    white-space: nowrap;
+  }
+  @keyframes floatUp {
+    0%   { transform: translateY(0) scale(0.8); opacity: 1; }
+    50%  { transform: translateY(-25px) scale(1.12); opacity: 1; }
+    100% { transform: translateY(-52px) scale(0.9); opacity: 0; }
+  }
+
+  /* ============================================================
+     ЧАСТИЦЫ
+     ============================================================ */
+  .particle {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 15;
+    animation: particleFly 0.65s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  /* ============================================================
+     АДАПТИВ
+     ============================================================ */
+  @media (max-height: 700px) {
+    #track { height: 92px; }
+    .stat-card { padding: 6px 10px; }
+    .stat-value { font-size: 16px; }
+    .btn { padding: 11px 6px; font-size: 12px; }
+    .hint { font-size: 9px; }
+  }
+  @media (max-height: 620px) {
+    #track { height: 78px; }
+    .track-empty { font-size: 10px; }
+    .hint { display: none; }
+  }
 </style>
 </head>
 <body>
 <div id="app">
+
+  <!-- ТРАССА -->
   <div class="track-section">
     <div class="track-header">
       <span class="track-title">🏁 Гоночный стадион</span>
       <span class="track-hint" id="trackCount">0 машин</span>
     </div>
     <div id="track">
-      <div class="track-empty" id="trackEmpty">Выбери машину и нажми «На трассу» — она поедет по кругу!</div>
+      <div class="track-empty" id="trackEmpty">
+        Выбери машину и нажми «На трассу» — она поедет по кругу!
+      </div>
     </div>
   </div>
 
+  <!-- СТАТИСТИКА -->
   <div class="top-bar">
-    <div class="stat-card">
+    <div class="stat-card" id="coinsCard">
       <div class="stat-icon">💰</div>
-      <div class="stat-info"><div class="stat-label">Деньги</div><div class="stat-value" id="coins">0</div></div>
+      <div class="stat-info">
+        <div class="stat-label">Деньги</div>
+        <div class="stat-value" id="coins">0</div>
+      </div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" id="bestCard">
       <div class="stat-icon">🏆</div>
-      <div class="stat-info"><div class="stat-label">Макс. машина</div><div class="stat-value" id="best">1</div></div>
+      <div class="stat-info">
+        <div class="stat-label">Макс. машина</div>
+        <div class="stat-value" id="best">1</div>
+      </div>
     </div>
   </div>
 
-  <div id="board-wrap"><div id="board"></div></div>
+  <!-- ПОЛЕ -->
+  <div id="board-wrap">
+    <div id="board"></div>
+  </div>
 
+  <!-- КНОПКИ -->
   <div class="controls">
     <button class="btn btn-buy" id="buyBtn">🛒 Купить</button>
     <button class="btn btn-track" id="trackBtn" disabled>🏁 На трассу</button>
     <button class="btn btn-sell" id="sellBtn" disabled>💸 Продать</button>
   </div>
-  <button class="btn btn-ad" id="adBtn" style="width:100%;">🎁 Бонус +300</button>
-  <div class="hint">Свайпни машину на другую: одинаковые — сольются, разные — поменяются местами.</div>
+  <button class="btn btn-ad" id="adBtn">🎁 Бонус +300</button>
+  <div class="hint">
+    Свайпай поле — тачки едут и сливаются. Или перетащи одну на такую же.
+  </div>
 </div>
 
+<!-- GAME OVER -->
 <div class="overlay" id="gameOverOverlay">
   <div class="modal">
     <h2>🚧 Гараж переполнен!</h2>
@@ -145,501 +600,744 @@
 <script>
 (() => {
   'use strict';
-  const SIZE = 4, BUY_COST = 50, START_COINS = 150, REWARD_AD_COINS = 300;
-  const SAVE_KEY = 'car_merge_tycoon_v8';
 
+  // ============================================================
+  // КОНФИГУРАЦИЯ
+  // ============================================================
+  const SIZE = 4;
+  const BUY_COST = 50;
+  const START_COINS = 150;
+  const REWARD_AD_COINS = 300;
+  const SAVE_KEY = 'car_merge_tycoon_v10';
+  const SWIPE_THRESHOLD = 28;
+
+  // 10 машин. blend = белый фон через multiply, crop = обрезка краёв
   const CARS = [
     { img: 'IMG_4613.png',  price: 20,    bg: '#6b4a3a', fallback: '🚗' },
-    { img: 'IMG_4614.jpeg', price: 45,    bg: '#e63946', fallback: '🚗' },
-    { img: 'IMG_4615.webp', price: 100,   bg: '#2b2d42', fallback: '🚙' },
-    { img: 'IMG_4616.png',  price: 220,   bg: '#c1121f', fallback: '🚙' },
-    // Белый Mercedes — не трогаем автоудалением, используем blend
-    { img: 'IMG_4617.png',  price: 480,   bg: '#8d99ae', fallback: '🚐', noAutoBg: true, blend: true },
-    // Синий BYD — как есть, он на тёмной плитке нормально
-    { img: 'IMG_4618.jpeg', price: 1000,  bg: '#457b9d', fallback: '🚐', noAutoBg: true },
+    { img: 'IMG_4614.jpeg', price: 45,    bg: '#e63946', fallback: '🚗', crop: true },
+    { img: 'IMG_4615.webp', price: 100,   bg: '#2b2d42', fallback: '🚙', crop: true },
+    { img: 'IMG_4616.png',  price: 220,   bg: '#c1121f', fallback: '🚙', crop: true },
+    { img: 'IMG_4617.png',  price: 480,   bg: '#8d99ae', fallback: '🚐', blend: true },
+    { img: 'IMG_4618.jpeg', price: 1000,  bg: '#457b9d', fallback: '🚐' },
     { img: 'IMG_4619.png',  price: 2200,  bg: '#d00000', fallback: '🏎️' },
     { img: 'IMG_4620.jpeg', price: 4800,  bg: '#495057', fallback: '🏎️' },
-    { img: 'IMG_4621.png',  price: 10000, bg: '#adb5bd', fallback: '🛻' },
+    { img: 'IMG_4621.png',  price: 10000, bg: '#adb5bd', fallback: '🛻', crop: true },
     { img: 'IMG_4622.webp', price: 22000, bg: '#1b1b1b', fallback: '🚀' },
   ];
 
-  // ===== АВТОУДАЛЕНИЕ ФОНА (улучшенное) =====
-  const processedCache = {};
-  const bgCanvas = document.createElement('canvas');
-  const bgCtx = bgCanvas.getContext('2d', { willReadFrequently: true });
-
-  async function processCarImage(src) {
-    if (processedCache[src]) return processedCache[src];
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        try { processedCache[src] = removeBgAndTrim(img); }
-        catch(e) { console.warn(e); processedCache[src] = src; }
-        resolve(processedCache[src]);
-      };
-      img.onerror = () => { processedCache[src] = src; resolve(src); };
-      img.src = src;
-    });
-  }
-
-  function removeBgAndTrim(img) {
-    const W = img.naturalWidth, H = img.naturalHeight;
-    if (!W || !H) return img.src;
-    const maxSide = 512;
-    const sc = Math.min(1, maxSide / Math.max(W, H));
-    const w = Math.max(1, Math.round(W * sc));
-    const h = Math.max(1, Math.round(H * sc));
-    bgCanvas.width = w; bgCanvas.height = h;
-    bgCtx.clearRect(0, 0, w, h);
-    bgCtx.drawImage(img, 0, 0, w, h);
-
-    const id = bgCtx.getImageData(0, 0, w, h);
-    const data = id.data;
-
-    // Цвет фона по углам
-    const samples = [];
-    for (const [cx, cy] of [[0,0],[w-1,0],[0,h-1],[w-1,h-1]]) {
-      const i4 = (cy * w + cx) * 4;
-      samples.push([data[i4], data[i4+1], data[i4+2], data[i4+3]]);
-    }
-    const allTransparent = samples.every(s => s[3] < 30);
-    if (allTransparent) return trimByAlpha(id, w, h);
-
-    let bgR=0, bgG=0, bgB=0;
-    for (const s of samples) { bgR += s[0]; bgG += s[1]; bgB += s[2]; }
-    bgR /= samples.length; bgG /= samples.length; bgB /= samples.length;
-
-    let variance = 0;
-    for (const s of samples) variance += Math.abs(s[0]-bgR)+Math.abs(s[1]-bgG)+Math.abs(s[2]-bgB);
-    variance /= samples.length;
-    const isCheckerboard = variance > 50;
-    const isLightBg = (bgR + bgG + bgB) / 3 > 170;
-
-    const isBg = new Uint8Array(w * h);
-    const visited = new Uint8Array(w * h);
-    const queue = [];
-
-    function looksLikeBg(r, g, b) {
-      const max = Math.max(r,g,b), min = Math.min(r,g,b);
-      const sat = max - min;
-      const lum = (r+g+b) / 3;
-      if (isCheckerboard) {
-        // серо-белая шахматка
-        return sat < 30 && lum > 140;
-      }
-      if (isLightBg) {
-        // белый/светло-серый фон
-        return sat < 25 && lum > 190;
-      }
-      // тёмный/произвольный фон
-      const dr = r - bgR, dg = g - bgG, db = b - bgB;
-      return Math.sqrt(dr*dr + dg*dg + db*db) < 60;
-    }
-
-    function tryPush(x, y) {
-      if (x<0||y<0||x>=w||y>=h) return;
-      const idx = y*w + x;
-      if (visited[idx]) return;
-      const i4 = idx*4;
-      if (data[i4+3] < 20) { visited[idx]=1; isBg[idx]=1; queue.push([x,y]); return; }
-      if (looksLikeBg(data[i4], data[i4+1], data[i4+2])) {
-        visited[idx]=1; isBg[idx]=1; queue.push([x,y]);
-      }
-    }
-
-    for (let x=0; x<w; x++) { tryPush(x,0); tryPush(x,h-1); }
-    for (let y=0; y<h; y++) { tryPush(0,y); tryPush(w-1,y); }
-
-    let head = 0;
-    while (head < queue.length) {
-      const [x,y] = queue[head++];
-      tryPush(x+1,y); tryPush(x-1,y); tryPush(x,y+1); tryPush(x,y-1);
-    }
-
-    for (let i=0; i<w*h; i++) if (isBg[i]) data[i*4+3] = 0;
-
-    // Небольшая мягкая зачистка 1 пиксель — чтобы не было бахромы
-    const toClear = [];
-    for (let y=1; y<h-1; y++) {
-      for (let x=1; x<w-1; x++) {
-        const idx = y*w + x;
-        if (data[idx*4+3] === 0) continue;
-        const nb = [idx-1, idx+1, idx-w, idx+w];
-        let t = 0;
-        for (const n of nb) if (data[n*4+3] < 20) t++;
-        if (t >= 3) {
-          const i4 = idx*4;
-          const r=data[i4], g=data[i4+1], b=data[i4+2];
-          const sat = Math.max(r,g,b) - Math.min(r,g,b);
-          const lum = (r+g+b)/3;
-          if (sat < 25 && lum > 170) toClear.push(idx);
-        }
-      }
-    }
-    for (const idx of toClear) data[idx*4+3] = 0;
-
-    bgCtx.putImageData(id, 0, 0);
-    return trimByAlpha(id, w, h);
-  }
-
-  function trimByAlpha(imageData, w, h) {
-    const data = imageData.data;
-    let minX=w, minY=h, maxX=-1, maxY=-1;
-    for (let y=0; y<h; y++) {
-      for (let x=0; x<w; x++) {
-        if (data[(y*w+x)*4+3] > 20) {
-          if (x<minX) minX=x; if (x>maxX) maxX=x;
-          if (y<minY) minY=y; if (y>maxY) maxY=y;
-        }
-      }
-    }
-    if (maxX < 0) return bgCanvas.toDataURL('image/png');
-    const pad = 4;
-    minX=Math.max(0,minX-pad); minY=Math.max(0,minY-pad);
-    maxX=Math.min(w-1,maxX+pad); maxY=Math.min(h-1,maxY+pad);
-    const tw = maxX-minX+1, th = maxY-minY+1;
-    const out = document.createElement('canvas');
-    out.width = tw; out.height = th;
-    const octx = out.getContext('2d');
-    octx.clearRect(0,0,tw,th);
-    octx.drawImage(bgCanvas, minX, minY, tw, th, 0, 0, tw, th);
-    return out.toDataURL('image/png');
-  }
-
-  // ===== СОСТОЯНИЕ =====
-  let grid = [], coins = START_COINS, bestLevel = 1, selectedIndex = -1, tileIdCounter = 1;
-  let ysdk = null, player = null, audioCtx = null;
-  let trackCars = [], trackAnimFrame = null;
+  // ============================================================
+  // СОСТОЯНИЕ
+  // ============================================================
+  let grid = [];
+  let coins = START_COINS;
+  let bestLevel = 1;
+  let selectedIndex = -1;
+  let tileIdCounter = 1;
+  let ysdk = null;
+  let player = null;
+  let audioCtx = null;
+  let trackCars = [];
+  let trackAnimFrame = null;
   let drag = null;
+  let isProcessing = false;
 
-  const boardEl = document.getElementById('board');
-  const coinsEl = document.getElementById('coins');
-  const bestEl = document.getElementById('best');
-  const buyBtn = document.getElementById('buyBtn');
-  const sellBtn = document.getElementById('sellBtn');
-  const trackBtn = document.getElementById('trackBtn');
-  const adBtn = document.getElementById('adBtn');
+  // ============================================================
+  // DOM
+  // ============================================================
+  const boardEl       = document.getElementById('board');
+  const coinsEl       = document.getElementById('coins');
+  const bestEl        = document.getElementById('best');
+  const buyBtn        = document.getElementById('buyBtn');
+  const sellBtn       = document.getElementById('sellBtn');
+  const trackBtn      = document.getElementById('trackBtn');
+  const adBtn         = document.getElementById('adBtn');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
-  const restartBtn = document.getElementById('restartBtn');
-  const reviveBtn = document.getElementById('reviveBtn');
-  const trackEl = document.getElementById('track');
-  const trackEmpty = document.getElementById('trackEmpty');
-  const trackCount = document.getElementById('trackCount');
+  const restartBtn    = document.getElementById('restartBtn');
+  const reviveBtn     = document.getElementById('reviveBtn');
+  const trackEl       = document.getElementById('track');
+  const trackEmpty    = document.getElementById('trackEmpty');
+  const trackCount    = document.getElementById('trackCount');
+  const coinsCard     = document.getElementById('coinsCard');
+  const bestCard      = document.getElementById('bestCard');
 
+  // ============================================================
+  // ЗВУК (Web Audio, без файлов)
+  // ============================================================
   function initAudio() {
-    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (!audioCtx) {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {
+        console.warn('Audio not supported', e);
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
   }
-  function beep(freq, duration=0.08, type='sine', volume=0.08) {
+
+  function beep(freq, duration = 0.08, type = 'sine', volume = 0.08) {
     if (!audioCtx) return;
     try {
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.type = type; osc.frequency.value = freq; gain.gain.value = volume;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = volume;
       gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start(); osc.stop(audioCtx.currentTime + duration);
-    } catch(e){}
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {
+      // тихо игнорируем
+    }
   }
+
   const sfx = {
     pick: () => beep(700, 0.05, 'sine', 0.07),
     drop: () => beep(400, 0.05, 'sine', 0.06),
-    merge: () => { beep(500,0.07,'triangle',0.1); setTimeout(()=>beep(750,0.09,'triangle',0.09),50); setTimeout(()=>beep(1000,0.12,'triangle',0.08),120); },
-    sell: () => { beep(900,0.08,'sine',0.09); setTimeout(()=>beep(1200,0.1,'sine',0.08),70); },
-    buy: () => { beep(400,0.08,'square',0.07); setTimeout(()=>beep(600,0.1,'square',0.06),60); },
+    merge: () => {
+      beep(500, 0.07, 'triangle', 0.10);
+      setTimeout(() => beep(750, 0.09, 'triangle', 0.09), 50);
+      setTimeout(() => beep(1000, 0.12, 'triangle', 0.08), 120);
+    },
+    sell: () => {
+      beep(900, 0.08, 'sine', 0.09);
+      setTimeout(() => beep(1200, 0.10, 'sine', 0.08), 70);
+    },
+    buy: () => {
+      beep(400, 0.08, 'square', 0.07);
+      setTimeout(() => beep(600, 0.10, 'square', 0.06), 60);
+    },
     error: () => beep(150, 0.15, 'sawtooth', 0.08),
-    gameover: () => { beep(300,0.15,'sawtooth',0.09); setTimeout(()=>beep(200,0.25,'sawtooth',0.09),150); },
-    track: () => { beep(700,0.06,'sine',0.08); setTimeout(()=>beep(900,0.08,'sine',0.07),50); }
+    gameover: () => {
+      beep(300, 0.15, 'sawtooth', 0.09);
+      setTimeout(() => beep(200, 0.25, 'sawtooth', 0.09), 150);
+    },
+    track: () => {
+      beep(700, 0.06, 'sine', 0.08);
+      setTimeout(() => beep(900, 0.08, 'sine', 0.07), 50);
+    },
   };
 
+  // ============================================================
+  // YANDEX SDK
+  // ============================================================
   async function initSDK() {
-    if (typeof YaGames === 'undefined') return;
+    if (typeof YaGames === 'undefined') {
+      console.log('Yandex SDK недоступен — локальный режим');
+      return;
+    }
     try {
       ysdk = await YaGames.init();
-      try { player = await ysdk.getPlayer({ scopes: false }); } catch(e){}
-    } catch(e){}
+      try {
+        player = await ysdk.getPlayer({ scopes: false });
+      } catch (e) {
+        console.warn('Player не получен', e);
+      }
+      console.log('Yandex SDK инициализирован');
+    } catch (e) {
+      console.warn('Ошибка SDK:', e);
+    }
   }
+
   async function showFullscreenAd() {
     if (!ysdk) return;
-    try { await ysdk.adv.showFullscreenAdv({ callbacks: {} }); } catch(e){}
-  }
-  async function showRewardedAd(onReward) {
-    if (!ysdk) { if (confirm('Реклама недоступна вне Yandex Games.\nВсё равно начислить бонус?')) onReward(); return; }
-    try { await ysdk.adv.showRewardedVideo({ callbacks: { onRewarded: onReward } }); } catch(e){}
+    try {
+      await ysdk.adv.showFullscreenAdv({ callbacks: {} });
+    } catch (e) {
+      console.warn('Fullscreen ad error', e);
+    }
   }
 
+  async function showRewardedAd(onReward) {
+    if (!ysdk) {
+      const ok = confirm('Реклама недоступна вне Yandex Games.\nВсё равно начислить бонус (для теста)?');
+      if (ok) onReward();
+      return;
+    }
+    try {
+      await ysdk.adv.showRewardedVideo({
+        callbacks: {
+          onRewarded: onReward,
+          onError: (e) => console.warn('Rewarded ad error', e),
+        },
+      });
+    } catch (e) {
+      console.warn('Rewarded error', e);
+    }
+  }
+
+  // ============================================================
+  // СОХРАНЕНИЕ
+  // ============================================================
   function saveGame() {
     try {
-      const data = { grid: grid.map(c => c ? c.level : 0), coins, bestLevel };
+      const data = {
+        grid: grid.map(c => (c ? c.level : 0)),
+        coins,
+        bestLevel,
+      };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-      if (player && typeof player.setData === 'function') player.setData({ save: data }, false).catch(()=>{});
-    } catch(e){}
-  }
-  async function loadGame() {
-    let data = null;
-    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) data = JSON.parse(raw); } catch(e){}
-    if (player && typeof player.getData === 'function') {
-      try { const cloud = await player.getData(['save']); if (cloud && cloud.save) data = cloud.save; } catch(e){}
+      if (player && typeof player.setData === 'function') {
+        player.setData({ save: data }, false).catch(() => {});
+      }
+    } catch (e) {
+      console.warn('save error', e);
     }
-    if (data && Array.isArray(data.grid)) {
-      grid = data.grid.map(lvl => lvl > 0 ? { level: lvl, id: tileIdCounter++ } : null);
-      coins = typeof data.coins === 'number' ? data.coins : START_COINS;
-      bestLevel = typeof data.bestLevel === 'number' ? data.bestLevel : 1;
-    } else { initNewGame(); }
-  }
-  function initNewGame() {
-    grid = new Array(SIZE*SIZE).fill(null);
-    coins = START_COINS; bestLevel = 1; selectedIndex = -1;
-    spawnRandomTile(1); spawnRandomTile(1); spawnRandomTile(2);
-    trackCars.forEach(c => c.el.remove()); trackCars = [];
-    updateTrackUI(); render(); saveGame();
   }
 
-  function spawnRandomTile(forceLevel=0) {
+  async function loadGame() {
+    let data = null;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) data = JSON.parse(raw);
+    } catch (e) {}
+    if (player && typeof player.getData === 'function') {
+      try {
+        const cloud = await player.getData(['save']);
+        if (cloud && cloud.save) data = cloud.save;
+      } catch (e) {}
+    }
+    if (data && Array.isArray(data.grid)) {
+      grid = data.grid.map(lvl =>
+        lvl > 0 ? { level: lvl, id: tileIdCounter++ } : null
+      );
+      coins = typeof data.coins === 'number' ? data.coins : START_COINS;
+      bestLevel = typeof data.bestLevel === 'number' ? data.bestLevel : 1;
+    } else {
+      initNewGame();
+    }
+  }
+
+  function initNewGame() {
+    grid = new Array(SIZE * SIZE).fill(null);
+    coins = START_COINS;
+    bestLevel = 1;
+    selectedIndex = -1;
+    spawnRandomTile(1);
+    spawnRandomTile(1);
+    spawnRandomTile(2);
+    trackCars.forEach(c => c.el.remove());
+    trackCars = [];
+    updateTrackUI();
+    render();
+    saveGame();
+  }
+
+  // ============================================================
+  // ЛОГИКА ИГРЫ
+  // ============================================================
+  function spawnRandomTile(forceLevel = 0) {
     const empty = [];
-    for (let i=0; i<grid.length; i++) if (!grid[i]) empty.push(i);
+    for (let i = 0; i < grid.length; i++) {
+      if (!grid[i]) empty.push(i);
+    }
     if (empty.length === 0) return false;
-    const idx = empty[Math.floor(Math.random()*empty.length)];
+    const idx = empty[Math.floor(Math.random() * empty.length)];
     const level = forceLevel || (Math.random() < 0.85 ? 1 : 2);
     grid[idx] = { level, id: tileIdCounter++, isNew: true };
     if (level > bestLevel) bestLevel = level;
     return true;
   }
+
   function hasMoves() {
     if (grid.some(c => !c)) return true;
     const levels = {};
-    for (const tile of grid) { if (!tile) continue; if (levels[tile.level]) return true; levels[tile.level] = true; }
+    for (const tile of grid) {
+      if (!tile) continue;
+      if (levels[tile.level]) return true;
+      levels[tile.level] = true;
+    }
     return false;
   }
 
+  // --- Классический сдвиг (как 2048) ---
+  function collapseLine(line) {
+    const filtered = line.filter(Boolean);
+    const result = [];
+    let merged = false;
+    let i = 0;
+    while (i < filtered.length) {
+      if (
+        i + 1 < filtered.length &&
+        filtered[i].level === filtered[i + 1].level
+      ) {
+        const newLevel = filtered[i].level + 1;
+        result.push({ level: newLevel, id: tileIdCounter++, justMerged: true });
+        if (newLevel > bestLevel) bestLevel = newLevel;
+        merged = true;
+        i += 2;
+      } else {
+        result.push(filtered[i]);
+        i++;
+      }
+    }
+    while (result.length < SIZE) result.push(null);
+    return { line: result, merged };
+  }
+
+  function moveDirection(dx, dy) {
+    if (isProcessing) return;
+    isProcessing = true;
+    const before = grid.map(c => (c ? c.level : 0)).join(',');
+    let mergedAny = false;
+
+    if (dx !== 0) {
+      for (let r = 0; r < SIZE; r++) {
+        const row = [];
+        for (let c = 0; c < SIZE; c++) row.push(grid[r * SIZE + c]);
+        if (dx < 0) row.reverse();
+        const res = collapseLine(row);
+        if (res.merged) mergedAny = true;
+        let line = res.line;
+        if (dx < 0) line.reverse();
+        for (let c = 0; c < SIZE; c++) grid[r * SIZE + c] = line[c];
+      }
+    } else if (dy !== 0) {
+      for (let c = 0; c < SIZE; c++) {
+        const col = [];
+        for (let r = 0; r < SIZE; r++) col.push(grid[r * SIZE + c]);
+        if (dy < 0) col.reverse();
+        const res = collapseLine(col);
+        if (res.merged) mergedAny = true;
+        let line = res.line;
+        if (dy < 0) line.reverse();
+        for (let r = 0; r < SIZE; r++) grid[r * SIZE + c] = line[r];
+      }
+    }
+
+    const after = grid.map(c => (c ? c.level : 0)).join(',');
+    if (after !== before) {
+      selectedIndex = -1;
+      spawnRandomTile();
+      render();
+      saveGame();
+      if (mergedAny) sfx.merge(); else sfx.drop();
+      if (!hasMoves()) setTimeout(triggerGameOver, 350);
+    }
+    setTimeout(() => { isProcessing = false; }, 120);
+  }
+
+  // --- Свап/слияние перетаскиванием ---
   function trySwapOrMerge(fromIdx, toIdx) {
     if (fromIdx === toIdx) return;
-    const a = grid[fromIdx], b = grid[toIdx];
+    const a = grid[fromIdx];
+    const b = grid[toIdx];
     if (!a) return;
     if (b && a.level === b.level) {
       mergeTiles(fromIdx, toIdx);
     } else if (!b) {
-      grid[toIdx] = a; grid[fromIdx] = null;
-      sfx.drop(); render(); saveGame();
+      grid[toIdx] = a;
+      grid[fromIdx] = null;
+      sfx.drop();
+      render();
+      saveGame();
     } else {
-      grid[toIdx] = a; grid[fromIdx] = b;
-      sfx.drop(); render(); saveGame();
+      grid[toIdx] = a;
+      grid[fromIdx] = b;
+      sfx.drop();
+      render();
+      saveGame();
     }
     selectedIndex = -1;
   }
 
   function mergeTiles(idxA, idxB) {
-    const level = grid[idxA].level, newLevel = level + 1;
+    const level = grid[idxA].level;
+    const newLevel = level + 1;
     const elA = boardEl.querySelector(`.tile[data-index="${idxA}"]`);
     const elB = boardEl.querySelector(`.tile[data-index="${idxB}"]`);
-    sfx.merge(); if (newLevel > bestLevel) bestLevel = newLevel;
+    sfx.merge();
+    if (newLevel > bestLevel) bestLevel = newLevel;
     if (elB) elB.classList.add('dying');
-    if (elA) { elA.style.opacity='0'; elA.style.transform='scale(0.3)'; }
-    spawnMergeParticles(idxA, level); spawnMergeParticles(idxB, level);
+    if (elA) {
+      elA.style.opacity = '0';
+      elA.style.transform = 'scale(0.3)';
+    }
+    spawnMergeParticles(idxA, level);
+    spawnMergeParticles(idxB, level);
     grid[idxA] = { level: newLevel, id: tileIdCounter++, justMerged: true };
-    grid[idxB] = null; selectedIndex = -1;
+    grid[idxB] = null;
+    selectedIndex = -1;
     setTimeout(() => {
-      spawnRandomTile(); render(); saveGame();
-      if (!hasMoves()) setTimeout(triggerGameOver, 300);
+      spawnRandomTile();
+      render();
+      saveGame();
+      if (!hasMoves()) setTimeout(triggerGameOver, 350);
     }, 200);
   }
+
   function spawnMergeParticles(index, level) {
-    const cellW = boardEl.clientWidth / SIZE, cellH = boardEl.clientHeight / SIZE;
-    const r = Math.floor(index / SIZE), c = index % SIZE;
-    const cx = c*cellW + cellW/2, cy = r*cellH + cellH/2;
-    const car = CARS[Math.min(level-1, CARS.length-1)];
-    for (let i=0; i<6; i++) {
+    const cellW = boardEl.clientWidth / SIZE;
+    const cellH = boardEl.clientHeight / SIZE;
+    const r = Math.floor(index / SIZE);
+    const c = index % SIZE;
+    const cx = c * cellW + cellW / 2;
+    const cy = r * cellH + cellH / 2;
+    const car = CARS[Math.min(level - 1, CARS.length - 1)];
+    for (let i = 0; i < 8; i++) {
       const p = document.createElement('div');
-      p.className='particle'; p.style.left=cx+'px'; p.style.top=cy+'px';
-      p.style.background=car.bg; p.style.boxShadow=`0 0 8px ${car.bg}`;
-      const angle=(Math.PI*2/6)*i+Math.random()*0.5, dist=30+Math.random()*25;
-      p.style.setProperty('--tx', Math.cos(angle)*dist+'px');
-      p.style.setProperty('--ty', Math.sin(angle)*dist+'px');
-      boardEl.appendChild(p); setTimeout(()=>p.remove(),600);
+      p.className = 'particle';
+      p.style.left = cx + 'px';
+      p.style.top = cy + 'px';
+      p.style.background = car.bg;
+      p.style.boxShadow = `0 0 8px ${car.bg}`;
+      const angle = (Math.PI * 2 / 8) * i + Math.random() * 0.5;
+      const dist = 28 + Math.random() * 26;
+      p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+      p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+      boardEl.appendChild(p);
+      setTimeout(() => p.remove(), 650);
     }
   }
 
+  // ============================================================
+  // КНОПКИ
+  // ============================================================
   function buyCar() {
     initAudio();
-    if (coins < BUY_COST) { sfx.error(); return; }
-    const empty=[]; for(let i=0;i<grid.length;i++) if(!grid[i]) empty.push(i);
-    if (empty.length===0) { sfx.error(); return; }
+    if (coins < BUY_COST) { sfx.error(); shakeBuy(); return; }
+    const empty = [];
+    for (let i = 0; i < grid.length; i++) if (!grid[i]) empty.push(i);
+    if (empty.length === 0) { sfx.error(); return; }
     coins -= BUY_COST;
-    const idx = empty[Math.floor(Math.random()*empty.length)];
-    grid[idx] = { level:1, id:tileIdCounter++, isNew:true };
-    sfx.buy(); render(); saveGame();
+    const idx = empty[Math.floor(Math.random() * empty.length)];
+    grid[idx] = { level: 1, id: tileIdCounter++, isNew: true };
+    sfx.buy();
+    pulseCard(coinsCard);
+    render();
+    saveGame();
   }
+
   function sellSelected() {
     initAudio();
-    if (selectedIndex<0 || !grid[selectedIndex]) return;
-    const tile = grid[selectedIndex], car = CARS[Math.min(tile.level-1,CARS.length-1)];
-    coins += car.price; showFloatText(`+${car.price} 💰`, selectedIndex);
-    grid[selectedIndex] = null; selectedIndex = -1; sfx.sell(); render(); saveGame();
+    if (selectedIndex < 0 || !grid[selectedIndex]) return;
+    const tile = grid[selectedIndex];
+    const car = CARS[Math.min(tile.level - 1, CARS.length - 1)];
+    coins += car.price;
+    showFloatText(`+${car.price} 💰`, selectedIndex);
+    grid[selectedIndex] = null;
+    selectedIndex = -1;
+    sfx.sell();
+    pulseCard(coinsCard);
+    render();
+    saveGame();
   }
+
   function sendToTrack() {
     initAudio();
-    if (selectedIndex<0 || !grid[selectedIndex]) return;
-    const tile = grid[selectedIndex], car = CARS[Math.min(tile.level-1,CARS.length-1)];
-    grid[selectedIndex] = null; selectedIndex = -1;
+    if (selectedIndex < 0 || !grid[selectedIndex]) return;
+    const tile = grid[selectedIndex];
+    const car = CARS[Math.min(tile.level - 1, CARS.length - 1)];
+    grid[selectedIndex] = null;
+    selectedIndex = -1;
     addCarToTrack(car, tile.level);
-    sfx.track(); spawnRandomTile(); render(); saveGame();
+    sfx.track();
+    spawnRandomTile();
+    render();
+    saveGame();
   }
 
-  function setCarImage(img, car) {
-    if (car.noAutoBg) {
-      img.src = car.img;
-      if (car.blend) img.classList.add('blend');
-    } else {
-      processCarImage(car.img).then(src => { img.src = src; }).catch(()=>{ img.src = car.img; });
-    }
+  function pulseCard(card) {
+    card.classList.add('pulse');
+    setTimeout(() => card.classList.remove('pulse'), 300);
   }
 
-  async function addCarToTrack(car, level) {
-    const el = document.createElement('div'); el.className='track-car';
+  function shakeBuy() {
+    buyBtn.classList.add('shake');
+    setTimeout(() => buyBtn.classList.remove('shake'), 260);
+  }
+
+  // ============================================================
+  // ТРАССА
+  // ============================================================
+  function addCarToTrack(car, level) {
+    const el = document.createElement('div');
+    el.className = 'track-car';
     const img = document.createElement('img');
     img.alt = car.fallback;
-    el.appendChild(img); trackEl.appendChild(el);
-    setCarImage(img, car);
-    img.onerror = () => { img.replaceWith(document.createTextNode(car.fallback)); el.style.fontSize='28px'; };
-    trackCars.push({ el, angle: Math.random()*Math.PI*2, speed: 0.015 + Math.random()*0.008 });
-    updateTrackUI(); if (!trackAnimFrame) animateTrack();
+    if (car.blend) img.classList.add('blend');
+    img.src = car.img;
+    img.onerror = () => {
+      img.replaceWith(document.createTextNode(car.fallback));
+      el.style.fontSize = '26px';
+    };
+    el.appendChild(img);
+    trackEl.appendChild(el);
+
+    trackCars.push({
+      el,
+      angle: Math.random() * Math.PI * 2,
+      speed: 0.012 + Math.random() * 0.010,
+    });
+    updateTrackUI();
+    if (!trackAnimFrame) animateTrack();
   }
+
   function animateTrack() {
     const rect = trackEl.getBoundingClientRect();
-    if (rect.width === 0) { trackAnimFrame = requestAnimationFrame(animateTrack); return; }
-    const cx=rect.width/2, cy=rect.height/2, rx=rect.width/2-28, ry=rect.height/2-22;
+    if (rect.width === 0) {
+      trackAnimFrame = requestAnimationFrame(animateTrack);
+      return;
+    }
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    const rx = rect.width / 2 - 30;
+    const ry = rect.height / 2 - 24;
     for (const car of trackCars) {
       car.angle += car.speed;
-      const x = cx + Math.cos(car.angle)*rx, y = cy + Math.sin(car.angle)*ry;
+      const x = cx + Math.cos(car.angle) * rx;
+      const y = cy + Math.sin(car.angle) * ry;
       const flip = Math.cos(car.angle) > 0 ? -1 : 1;
-      car.el.style.transform = `translate(${x-20}px, ${y-20}px) scaleX(${flip})`;
+      car.el.style.transform =
+        `translate(${x - 21}px, ${y - 21}px) scaleX(${flip})`;
     }
     trackAnimFrame = requestAnimationFrame(animateTrack);
   }
+
   function updateTrackUI() {
-    trackCount.textContent = trackCars.length + ' ' + (trackCars.length===1?'машина':(trackCars.length>0&&trackCars.length<5?'машины':'машин'));
-    trackEmpty.style.display = trackCars.length > 0 ? 'none' : 'flex';
+    const n = trackCars.length;
+    const word =
+      n === 1 ? 'машина' :
+      n > 0 && n < 5 ? 'машины' : 'машин';
+    trackCount.textContent = `${n} ${word}`;
+    trackEmpty.style.display = n > 0 ? 'none' : 'flex';
   }
 
+  // ============================================================
+  // ВСПЛЫВАЮЩИЙ ТЕКСТ
+  // ============================================================
   function showFloatText(text, index) {
-    const cellW=boardEl.clientWidth/SIZE, cellH=boardEl.clientHeight/SIZE;
-    const r=Math.floor(index/SIZE), c=index%SIZE;
-    const el=document.createElement('div'); el.className='float-text'; el.textContent=text;
-    el.style.left=(c*cellW+cellW/2-25)+'px'; el.style.top=(r*cellH)+'px';
-    boardEl.parentElement.appendChild(el); setTimeout(()=>el.remove(),900);
+    const cellW = boardEl.clientWidth / SIZE;
+    const cellH = boardEl.clientHeight / SIZE;
+    const r = Math.floor(index / SIZE);
+    const c = index % SIZE;
+    const el = document.createElement('div');
+    el.className = 'float-text';
+    el.textContent = text;
+    el.style.left = (c * cellW + cellW / 2 - 34) + 'px';
+    el.style.top = (r * cellH) + 'px';
+    boardEl.parentElement.appendChild(el);
+    setTimeout(() => el.remove(), 950);
   }
 
+  // ============================================================
+  // GAME OVER
+  // ============================================================
   function triggerGameOver() {
-    sfx.gameover(); showFullscreenAd(); gameOverOverlay.classList.add('show');
+    sfx.gameover();
+    showFullscreenAd();
+    gameOverOverlay.classList.add('show');
   }
-  function restartGame() { gameOverOverlay.classList.remove('show'); initNewGame(); }
+  function restartGame() {
+    gameOverOverlay.classList.remove('show');
+    initNewGame();
+  }
   function revive() {
     showRewardedAd(() => {
-      const filled=[]; for(let i=0;i<grid.length;i++) if(grid[i]) filled.push(i);
-      if (filled.length>0) { const idx=filled[Math.floor(Math.random()*filled.length)]; grid[idx]=null; render(); saveGame(); }
+      const filled = [];
+      for (let i = 0; i < grid.length; i++) if (grid[i]) filled.push(i);
+      if (filled.length > 0) {
+        const idx = filled[Math.floor(Math.random() * filled.length)];
+        grid[idx] = null;
+        render();
+        saveGame();
+      }
       gameOverOverlay.classList.remove('show');
     });
   }
 
+  // ============================================================
+  // РЕНДЕР
+  // ============================================================
   function render() {
     if (!boardEl.querySelector('.cell')) {
-      for (let i=0; i<SIZE*SIZE; i++) { const cell=document.createElement('div'); cell.className='cell'; boardEl.appendChild(cell); }
+      for (let i = 0; i < SIZE * SIZE; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        boardEl.appendChild(cell);
+      }
     }
     boardEl.querySelectorAll('.tile').forEach(el => el.remove());
+
     const boardRect = boardEl.getBoundingClientRect();
-    const gap=8, cellW=(boardRect.width-gap*(SIZE-1))/SIZE, cellH=(boardRect.height-gap*(SIZE-1))/SIZE;
-    for (let i=0; i<grid.length; i++) {
-      const tile = grid[i]; if (!tile) continue;
-      const r=Math.floor(i/SIZE), c=i%SIZE, car=CARS[Math.min(tile.level-1,CARS.length-1)];
-      const el=document.createElement('div');
-      el.className='tile';
-      if (i===selectedIndex) el.classList.add('selected');
+    const gap = 8;
+    const cellW = (boardRect.width - gap * (SIZE - 1)) / SIZE;
+    const cellH = (boardRect.height - gap * (SIZE - 1)) / SIZE;
+
+    for (let i = 0; i < grid.length; i++) {
+      const tile = grid[i];
+      if (!tile) continue;
+      const r = Math.floor(i / SIZE);
+      const c = i % SIZE;
+      const car = CARS[Math.min(tile.level - 1, CARS.length - 1)];
+      const el = document.createElement('div');
+      el.className = 'tile';
+      if (i === selectedIndex) el.classList.add('selected');
       if (tile.isNew) el.classList.add('appear');
       if (tile.justMerged) el.classList.add('merged');
-      el.style.width=cellW+'px'; el.style.height=cellH+'px';
-      el.style.left=(c*(cellW+gap))+'px'; el.style.top=(r*(cellH+gap))+'px';
-      el.dataset.index=i;
+      el.style.width = cellW + 'px';
+      el.style.height = cellH + 'px';
+      el.style.left = (c * (cellW + gap)) + 'px';
+      el.style.top = (r * (cellH + gap)) + 'px';
+      el.dataset.index = i;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'img-wrap';
+
       const img = document.createElement('img');
       img.alt = car.fallback;
-      setCarImage(img, car);
-      img.onerror = () => { img.replaceWith(document.createTextNode(car.fallback)); el.style.fontSize='28px'; };
-      el.appendChild(img);
+      img.draggable = false;
+      if (car.blend) img.classList.add('blend');
+      if (car.crop) img.classList.add('crop-edge');
+      img.src = car.img;
+      img.onerror = () => {
+        img.replaceWith(document.createTextNode(car.fallback));
+        wrap.style.fontSize = '26px';
+      };
+      wrap.appendChild(img);
+
+      // Бейдж уровня (можно закомментировать, если не нужен)
+      const badge = document.createElement('div');
+      badge.className = 'lvl-badge';
+      badge.textContent = tile.level;
+      wrap.appendChild(badge);
+
+      el.appendChild(wrap);
       boardEl.appendChild(el);
-      tile.isNew=false; tile.justMerged=false;
+
+      tile.isNew = false;
+      tile.justMerged = false;
     }
+
+    // UI
     coinsEl.textContent = coins;
     bestEl.textContent = bestLevel;
     buyBtn.textContent = `🛒 ${BUY_COST}💰`;
     buyBtn.disabled = coins < BUY_COST;
-    const hasSelection = selectedIndex>=0 && grid[selectedIndex];
+
+    const hasSelection = selectedIndex >= 0 && grid[selectedIndex];
     if (hasSelection) {
-      const car = CARS[Math.min(grid[selectedIndex].level-1,CARS.length-1)];
-      sellBtn.textContent = `💸 ${car.price}💰`; sellBtn.disabled=false;
-      trackBtn.textContent = '🏁 На трассу'; trackBtn.disabled=false;
+      const car = CARS[Math.min(grid[selectedIndex].level - 1, CARS.length - 1)];
+      sellBtn.textContent = `💸 ${car.price}💰`;
+      sellBtn.disabled = false;
+      trackBtn.textContent = '🏁 На трассу';
+      trackBtn.disabled = false;
     } else {
-      sellBtn.textContent='💸 Продать'; sellBtn.disabled=true;
-      trackBtn.textContent='🏁 На трассу'; trackBtn.disabled=true;
+      sellBtn.textContent = '💸 Продать';
+      sellBtn.disabled = true;
+      trackBtn.textContent = '🏁 На трассу';
+      trackBtn.disabled = true;
     }
   }
 
-  // ===== СВАЙП-СВАП =====
+  // ============================================================
+  // УПРАВЛЕНИЕ: СВАЙП ПО ПОЛЮ + ПЕРЕТАСКИВАНИЕ ТАЧКИ
+  // ============================================================
   function getCellFromPoint(x, y) {
     const rect = boardEl.getBoundingClientRect();
     if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return -1;
-    const gap=8, cellW=(rect.width-gap*(SIZE-1))/SIZE, cellH=(rect.height-gap*(SIZE-1))/SIZE;
+    const gap = 8;
+    const cellW = (rect.width - gap * (SIZE - 1)) / SIZE;
+    const cellH = (rect.height - gap * (SIZE - 1)) / SIZE;
     const c = Math.floor((x - rect.left) / (cellW + gap));
     const r = Math.floor((y - rect.top) / (cellH + gap));
-    if (r<0||r>=SIZE||c<0||c>=SIZE) return -1;
-    return r*SIZE + c;
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return -1;
+    return r * SIZE + c;
   }
+
+  let swipeStart = null;
 
   boardEl.addEventListener('pointerdown', (e) => {
     initAudio();
+    if (isProcessing) return;
     const tileEl = e.target.closest('.tile');
-    if (!tileEl) return;
-    const idx = parseInt(tileEl.dataset.index);
-    if (isNaN(idx)) return;
-    drag = { idx, startX: e.clientX, startY: e.clientY, el: tileEl, moved: false };
-    tileEl.classList.add('dragging');
-    sfx.pick();
-    e.preventDefault();
+    if (tileEl) {
+      const idx = parseInt(tileEl.dataset.index, 10);
+      if (!isNaN(idx)) {
+        drag = {
+          idx,
+          startX: e.clientX,
+          startY: e.clientY,
+          el: tileEl,
+          moved: false,
+        };
+        tileEl.classList.add('dragging');
+        sfx.pick();
+        e.preventDefault();
+        return;
+      }
+    }
+    // Иначе — свайп по пустому месту
+    swipeStart = { x: e.clientX, y: e.clientY };
   });
 
   boardEl.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    if (Math.hypot(dx, dy) > 8) drag.moved = true;
-    drag.el.style.transform = `translate(${dx}px, ${dy}px) scale(1.12)`;
-    e.preventDefault();
+    if (drag) {
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (Math.hypot(dx, dy) > 8) drag.moved = true;
+      drag.el.style.transform = `translate(${dx}px, ${dy}px) scale(1.12)`;
+      e.preventDefault();
+    }
   });
 
-  function endDrag(e) {
-    if (!drag) return;
-    const idxFrom = drag.idx;
-    const el = drag.el;
-    const moved = drag.moved;
-    const x = e.clientX, y = e.clientY;
-    const targetIdx = moved ? getCellFromPoint(x, y) : -1;
-    el.classList.remove('dragging');
-    el.style.transform = '';
-    drag = null;
-    if (moved && targetIdx >= 0 && targetIdx !== idxFrom) {
-      trySwapOrMerge(idxFrom, targetIdx);
-    } else if (!moved) {
-      if (selectedIndex === idxFrom) {
-        selectedIndex = -1; render();
-      } else if (selectedIndex >= 0 && grid[selectedIndex] && grid[idxFrom] && grid[selectedIndex].level === grid[idxFrom].level) {
-        mergeTiles(selectedIndex, idxFrom);
-      } else {
-        selectedIndex = idxFrom; render();
+  function endPointer(e) {
+    if (drag) {
+      const idxFrom = drag.idx;
+      const el = drag.el;
+      const moved = drag.moved;
+      const x = e.clientX, y = e.clientY;
+      const targetIdx = moved ? getCellFromPoint(x, y) : -1;
+
+      el.classList.remove('dragging');
+      el.style.transform = '';
+      drag = null;
+
+      if (moved && targetIdx >= 0 && targetIdx !== idxFrom) {
+        trySwapOrMerge(idxFrom, targetIdx);
+      } else if (!moved) {
+        // Тап — выделение / тап-тап слияние
+        if (selectedIndex === idxFrom) {
+          selectedIndex = -1;
+          render();
+        } else if (
+          selectedIndex >= 0 &&
+          grid[selectedIndex] &&
+          grid[idxFrom] &&
+          grid[selectedIndex].level === grid[idxFrom].level
+        ) {
+          mergeTiles(selectedIndex, idxFrom);
+        } else {
+          selectedIndex = idxFrom;
+          render();
+        }
+      }
+    } else if (swipeStart) {
+      const dx = e.clientX - swipeStart.x;
+      const dy = e.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.hypot(dx, dy) >= SWIPE_THRESHOLD) {
+        if (Math.abs(dx) > Math.abs(dy)) {
+          moveDirection(dx > 0 ? 1 : -1, 0);
+        } else {
+          moveDirection(0, dy > 0 ? 1 : -1);
+        }
       }
     }
   }
 
-  boardEl.addEventListener('pointerup', endDrag);
-  boardEl.addEventListener('pointercancel', endDrag);
+  boardEl.addEventListener('pointerup', endPointer);
+  boardEl.addEventListener('pointercancel', endPointer);
+  boardEl.addEventListener('pointerleave', (e) => {
+    if (drag) endPointer(e);
+  });
 
+  // ============================================================
+  // ОБРАБОТЧИКИ КНОПОК
+  // ============================================================
   buyBtn.addEventListener('click', buyCar);
   sellBtn.addEventListener('click', sellSelected);
   trackBtn.addEventListener('click', sendToTrack);
@@ -647,21 +1345,36 @@
     initAudio();
     showRewardedAd(() => {
       coins += REWARD_AD_COINS;
-      render(); saveGame(); sfx.sell();
+      pulseCard(coinsCard);
+      render();
+      saveGame();
+      sfx.sell();
     });
   });
   restartBtn.addEventListener('click', restartGame);
   reviveBtn.addEventListener('click', revive);
 
+  // ============================================================
+  // СТАРТ
+  // ============================================================
   async function start() {
     await initSDK();
     await loadGame();
     render();
     updateTrackUI();
-    window.addEventListener('resize', () => setTimeout(render, 100));
+    window.addEventListener('resize', () => {
+      setTimeout(render, 100);
+    });
+    window.addEventListener('orientationchange', () => {
+      setTimeout(render, 200);
+    });
+    // Запрет зума двойным тапом
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
   }
   start();
+
 })();
 </script>
 </body>
 </html>
+<!-- END_OF_FILE -->
